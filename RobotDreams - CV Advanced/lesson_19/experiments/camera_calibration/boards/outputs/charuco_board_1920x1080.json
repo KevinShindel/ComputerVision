@@ -1,0 +1,14 @@
+{
+    "charuco_board_filename": "outputs\\charuco_board_1920x1080.png",
+    "squares_x": 12,
+    "squares_y": 7,
+    "square_length": 50.0,
+    "marker_length": 30.0,
+    "dictionary_id": 6,
+    "image_size": [
+        1920,
+        1080
+    ],
+    "margin_size": 30,
+    "border_bits": 1
+}

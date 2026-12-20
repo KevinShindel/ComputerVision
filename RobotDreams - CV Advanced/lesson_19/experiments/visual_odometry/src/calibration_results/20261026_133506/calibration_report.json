@@ -1,0 +1,35 @@
+{
+    "device": "DJI MINI 2",
+    "reprojection_error": 0.595,
+    "mean_normalized_l2_reprojection_error": 0.06658759195999575,
+    "interpretation": "Often acceptable",
+    "num_iterations": 43,
+    "cell_size_mm": 50,
+    "translation_unit": "mm",
+    "camera_matrix": [
+        [
+            3007.3628419099855,
+            0.0,
+            1999.68233641956
+        ],
+        [
+            0.0,
+            3008.0469753445805,
+            1497.37873288879
+        ],
+        [
+            0.0,
+            0.0,
+            1.0
+        ]
+    ],
+    "distortion_coeffs": [
+        [
+            0.015794789884382664,
+            -0.07967440421060303,
+            -0.002520883400816368,
+            -0.00030549338238228084,
+            0.0889635398914757
+        ]
+    ]
+}
