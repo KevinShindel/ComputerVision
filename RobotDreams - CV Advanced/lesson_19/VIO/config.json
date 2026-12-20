@@ -1,0 +1,135 @@
+{
+  "dataset_root": "dataset",
+  "synchronization": {
+    "timestamp_scale": 1e-06,
+    "camera_source": "OnboardGPS.csv",
+    "ground_truth_source": "GroundTruthAGL.csv",
+    "ground_truth_match": "exact_imgid",
+    "strict_missing_camera_images": false,
+    "imu_interval_policy": "common timestamp grid; no extrapolation"
+  },
+  "features": {
+    "max_corners": 1000,
+    "quality_level": 0.01,
+    "min_distance": 10.0,
+    "block_size": 7
+  },
+  "tracking": {
+    "win_size": [
+      21,
+      21
+    ],
+    "max_level": 3,
+    "max_iterations": 30,
+    "epsilon": 0.01,
+    "max_forward_backward_error": 1.0
+  },
+  "frame_selection": {
+    "min_frame_gap": 1,
+    "max_frame_gap": 10,
+    "recovery_max_frame_gap": 30,
+    "target_parallax_deg": 2.0,
+    "parallax_sigma_deg": 1.0,
+    "quality_weight": 0.65,
+    "parallax_weight": 0.35,
+    "enable_current_frame_early_accept": true
+  },
+  "relative_pose": {
+    "min_tracks": 100,
+    "min_essential_inliers": 50,
+    "min_essential_inlier_ratio": 0.3,
+    "min_pose_inlier_ratio": 0.5,
+    "min_parallax_deg": 0.5,
+    "max_reprojection_median": 0.005,
+    "min_cheirality_ratio": 0.7
+  },
+  "vo": {
+    "scale": 1.0,
+    "normalize_relative_translation": true
+  },
+  "essential_matrix": {
+    "method": 8,
+    "probability": 0.999,
+    "threshold": 0.02
+  },
+  "visualization": {
+    "default_mode": "batch",
+    "generate_plots_by_default": false,
+    "plot_dir": "outputs/plots"
+  },
+  "vio": {
+    "gravity": [
+      0.0,
+      0.0,
+      9.80665
+    ],
+    "accel_noise": 0.1,
+    "gyro_noise": 0.01,
+    "accel_bias_noise": 0.001,
+    "gyro_bias_noise": 0.0005,
+    "vo_position_noise": 0.05,
+    "vo_rotation_noise_deg": 1.0,
+    "vo_position_scale": 1.0,
+    "enable_vo_outlier_rejection": true,
+    "position_gate": 7.815,
+    "rotation_gate": 7.815,
+    "camera_to_imu_rotation": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "initial_position_sigma": 0.1,
+    "initial_velocity_sigma": 0.5,
+    "initial_rotation_sigma_deg": 5.0,
+    "initial_accel_bias_sigma": 0.1,
+    "initial_gyro_bias_sigma": 0.05,
+    "initial_accel_bias": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "initial_gyro_bias": [
+      0.02164931,
+      -0.02929022,
+      0.03923097
+    ]
+  },
+  "validation": {
+    "frame_ranges": [
+      [
+        0,
+        349
+      ],
+      [
+        31,
+        200
+      ],
+      [
+        201,
+        349
+      ]
+    ],
+    "default_frame_range": [
+      0,
+      349
+    ],
+    "relative_pose_intervals": [
+      1,
+      5,
+      10,
+      30
+    ]
+  }
+}

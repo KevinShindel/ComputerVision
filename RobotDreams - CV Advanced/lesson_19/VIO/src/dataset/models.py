@@ -1,0 +1,574 @@
+from dataclasses import dataclass
+
+
+import numpy as np
+
+
+from pathlib import Path
+
+
+import cv2
+
+
+
+
+
+TIMESTAMP_SCALE = 1e-6 # Scale factor to convert timestamps from microseconds to seconds.
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class CameraCalibration:
+
+
+    intrinsic_matrix: np.ndarray # Матриця внутрішніх параметрів камери (3x3) у форматі numpy.ndarray.
+
+
+    distortion_coefficients: np.ndarray # Вектор коефіцієнтів дисторсії камери (k1, k2, p1, p2, k3) у форматі numpy.ndarray.
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class IMUData:
+
+
+    timestamps: np.ndarray # Часові мітки у секундах.
+
+
+    values: np.ndarray # Значення IMU у форматі numpy.ndarray (наприклад, акселерометр, гіроскоп, магнітометр).
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class PoseData:
+
+
+    timestamps: np.ndarray # Часові мітки у секундах.
+
+
+    orientation: np.ndarray # Кватерніони (x, y, z, w) у форматі numpy.ndarray.
+
+
+    velocity: np.ndarray # Вектор швидкості у форматі numpy.ndarray.
+
+
+    angular_velocity: np.ndarray # Вектор кутової швидкості у форматі numpy.ndarray.
+
+
+    acceleration: np.ndarray # Вектор прискорення у форматі numpy.ndarray.
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class CameraFrame:
+
+
+    timestamp: float # Часова мітка кадру у секундах.
+
+
+    image_id: int # Унікальний ідентифікатор кадру.
+
+
+    image_path: Path # Шлях до зображення кадру.
+
+
+
+
+
+# Feature Detection Module Models
+
+
+@dataclass
+
+
+class FeatureDetectionConfig:
+
+
+    max_corners: int = 1000 # Максимум 1000 feature points.
+
+
+    quality_level: float = 0.01 # залишати точки, які мають достатньо сильний corner response відносно найкращої точки.
+
+
+    min_distance: float = 10.0 # ві feature points не повинні бути ближче ніж приблизно 10 pixels
+
+
+    block_size: int = 7 # Вікно пошуку 7х7 pixels для оцінки corner response.
+
+
+
+
+
+# Tracking Module Models
+
+
+@dataclass
+
+
+class FeatureTrackingConfig:
+
+
+    win_size: tuple[int, int] = (21, 21) # Розмір вікна пошуку для пошуку відповідності точки між двома кадрами.
+
+
+    max_level: int = 3 # Максимальна кількість рівнів у піраміді для пошуку відповідності точки між двома кадрами.
+
+
+    max_iterations: int = 30 # Максимальна кількість ітерацій для пошуку відповідності точки між двома кадрами.
+
+
+    epsilon: float = 0.01 # чутливість до змін у положенні точки між ітераціями.
+
+
+    max_forward_backward_error: float = 1.0 # Допустима похибка між forward та backward трекінгом, щоб вважати трек надійним в пікселях.
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class FeatureTracks:
+
+
+    previous_points: np.ndarray # Попередні координати точок у попередньому кадрі.
+
+
+    current_points: np.ndarray # Поточні координати точок у поточному кадрі.
+
+
+    status: np.ndarray # Статус трекінгу для кожної точки (1 - успішно відстежено, 0 - не вдалося відстежити).
+
+
+    error: np.ndarray # Похибка трекінгу для кожної точки (якщо статус = 1, то похибка = 0, якщо статус = 0, то похибка > 0).
+
+
+    forward_backward_error: np.ndarray # Похибка між forward та backward трекінгом для кожної точки (якщо статус = 1, то похибка = 0, якщо статус = 0, то похибка > 0).
+
+
+    previous_indices: np.ndarray # Індекси точок у попередньому кадрі, які були успішно відстежені (status = 1).
+
+
+
+
+
+# Essential Matrix and Relative Pose Models
+
+
+@dataclass
+
+
+class EssentialMatrixConfig:
+
+
+    method: int = cv2.RANSAC # Інші методи: cv2.LMEDS, cv2.RHO
+
+
+    probability: float = 0.999 # ймовірність того, що знайдена модель є правильною.
+
+
+    threshold: float = 0.02 # максимальна відстань від точки до епіполярної лінії, щоб вважати точку inlier (у пікселях).
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class RelativePose:
+
+
+    rotation: np.ndarray # Матриця обертання (3x3) у форматі numpy.ndarray.
+
+
+    translation: np.ndarray # Вектор трансляції (3x1) у форматі numpy.ndarray.
+
+
+    essential_matrix: np.ndarray # Матриця есенціальної матриці (3x3) у форматі numpy.ndarray.
+
+
+    inlier_mask: np.ndarray # Маска inlier/outlier для кожної точки (1 - inlier, 0 - outlier) у форматі numpy.ndarray.
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class RelativePoseQuality:
+
+
+    frame_i: int
+
+
+    frame_j: int
+
+
+
+
+
+    tracks: int
+
+
+    essential_inliers: int
+
+
+    essential_inlier_ratio: float
+
+
+
+
+
+    pose_inliers: int
+
+
+    pose_inlier_ratio: float
+
+
+
+
+
+    rotation_deg: float
+
+
+    translation_norm: float
+
+
+
+
+
+    parallax_median_deg: float
+
+
+
+
+
+    reprojection_median: float
+
+
+    reprojection_p95: float
+
+
+
+
+
+    cheirality_ratio: float
+
+
+
+
+
+    quality_score: float
+
+
+    is_valid: bool
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class RelativePoseResult:
+
+
+    rotation: np.ndarray
+
+
+    translation: np.ndarray
+
+
+
+
+
+    essential_matrix: np.ndarray
+
+
+
+
+
+    quality: RelativePoseQuality
+
+
+
+
+
+    previous_points: np.ndarray
+
+
+    current_points: np.ndarray
+
+
+
+
+
+    essential_mask: np.ndarray
+
+
+    pose_mask: np.ndarray
+
+
+
+
+
+    triangulated_points: np.ndarray
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class CandidatePair:
+
+
+    frame_j: int
+
+
+    result: object
+
+
+    selection_score: float = 0.0
+
+
+    parallax_utility: float = 0.0
+
+
+    track_ids: np.ndarray | None = None
+
+
+    search_phase: str = "primary"
+
+
+
+
+
+@dataclass
+
+
+class CameraPose:
+
+
+    frame_id: int
+
+
+    rotation: np.ndarray
+
+
+    translation: np.ndarray
+
+
+
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class PoseValidationResult:
+
+
+    frame_id: int
+
+
+    rotation_orthogonality_error: float
+
+
+    rotation_determinant_error: float
+
+
+    translation_norm: float
+
+
+    is_valid: bool
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class RelativeStepValidation:
+
+
+    frame_i: int
+
+
+    frame_j: int
+
+
+    frame_gap: int
+
+
+
+
+
+    rotation_deg: float
+
+
+    translation_norm: float
+
+
+
+
+
+    is_rotation_valid: bool
+
+
+    is_translation_valid: bool
+
+
+    is_valid: bool
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class VIOState:
+
+
+    timestamp: float
+
+
+    position: np.ndarray
+
+
+    velocity: np.ndarray
+
+
+    rotation: np.ndarray
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class IMUPreintegration:
+
+
+    delta_rotation: np.ndarray
+
+
+    delta_velocity: np.ndarray
+
+
+    delta_position: np.ndarray
+
+
+    delta_time: float
+
+
+
+
+
+    start_timestamp: float
+
+
+    end_timestamp: float
+
+
+
+
+
+    accel_samples: int
+
+
+    gyro_samples: int
+
+
+
+
+
+
+
+
+@dataclass
+
+
+class BiasAwareVIOState:
+
+
+    timestamp: float
+
+
+    position: np.ndarray
+
+
+    velocity: np.ndarray
+
+
+    rotation: np.ndarray
+
+
+    accelerometer_bias: np.ndarray
+
+
+    gyroscope_bias: np.ndarray
