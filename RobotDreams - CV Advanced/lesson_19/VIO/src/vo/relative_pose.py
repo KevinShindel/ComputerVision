@@ -47,9 +47,9 @@ class RelativePoseEstimator:
 
     @staticmethod
     def compute_triangulation_parallax(
-            points_3d,
-            R,
-            t,
+        points_3d,
+        R,
+        t,
     ):
         """
         Compute triangulation-based angular parallax.
@@ -79,15 +79,9 @@ class RelativePoseEstimator:
         # Vectors from camera centers to 3D points
         # --------------------------------------------------------
 
-        ray1 = (
-                points_3d.T
-                - camera1_center
-        )
+        ray1 = points_3d.T - camera1_center
 
-        ray2 = (
-                points_3d.T
-                - camera2_center
-        )
+        ray2 = points_3d.T - camera2_center
 
         # --------------------------------------------------------
         # Normalize
@@ -105,21 +99,11 @@ class RelativePoseEstimator:
             keepdims=True,
         )
 
-        valid = (
-                (ray1_norm[:, 0] > 1e-12)
-                &
-                (ray2_norm[:, 0] > 1e-12)
-        )
+        valid = (ray1_norm[:, 0] > 1e-12) & (ray2_norm[:, 0] > 1e-12)
 
-        ray1 = (
-                ray1[valid]
-                / ray1_norm[valid]
-        )
+        ray1 = ray1[valid] / ray1_norm[valid]
 
-        ray2 = (
-                ray2[valid]
-                / ray2_norm[valid]
-        )
+        ray2 = ray2[valid] / ray2_norm[valid]
 
         # --------------------------------------------------------
         # Angular difference
@@ -136,9 +120,7 @@ class RelativePoseEstimator:
             1.0,
         )
 
-        angles_deg = np.degrees(
-            np.arccos(cos_angles)
-        )
+        angles_deg = np.degrees(np.arccos(cos_angles))
 
         return angles_deg
 
@@ -182,41 +164,24 @@ class RelativePoseEstimator:
         # 2. Undistortion / normalization
         # --------------------------------------------------
 
-        previous_normalized = (
-            self.geometry.undistort_points(
-                previous_filtered
-            )
-        )
+        previous_normalized = self.geometry.undistort_points(previous_filtered)
 
-        current_normalized = (
-            self.geometry.undistort_points(
-                current_filtered
-            )
-        )
+        current_normalized = self.geometry.undistort_points(current_filtered)
 
         # --------------------------------------------------
         # 3. Essential matrix
         # --------------------------------------------------
 
-        E, essential_mask = (
-            self.geometry.find_essential_matrix(
-                previous_normalized,
-                current_normalized,
-            )
+        E, essential_mask = self.geometry.find_essential_matrix(
+            previous_normalized,
+            current_normalized,
         )
 
-        essential_mask = (
-            essential_mask.reshape(-1).astype(bool)
-        )
+        essential_mask = essential_mask.reshape(-1).astype(bool)
 
-        essential_inliers = np.sum(
-            essential_mask
-        )
+        essential_inliers = np.sum(essential_mask)
 
-        essential_inlier_ratio = (
-            essential_inliers /
-            len(previous_normalized)
-        )
+        essential_inlier_ratio = essential_inliers / len(previous_normalized)
 
         if essential_inliers < self.min_essential_inliers:
             return None
@@ -228,13 +193,9 @@ class RelativePoseEstimator:
         # 4. Keep E-inliers
         # --------------------------------------------------
 
-        previous_inliers = (
-            previous_normalized[essential_mask]
-        )
+        previous_inliers = previous_normalized[essential_mask]
 
-        current_inliers = (
-            current_normalized[essential_mask]
-        )
+        current_inliers = current_normalized[essential_mask]
 
         # --------------------------------------------------
         # 5. Recover pose
@@ -258,18 +219,11 @@ class RelativePoseEstimator:
             distanceThresh=1e6,
         )
 
-        pose_mask = (
-            pose_mask.reshape(-1).astype(bool)
-        )
+        pose_mask = pose_mask.reshape(-1).astype(bool)
 
-        pose_inlier_count = int(
-            np.sum(pose_mask)
-        )
+        pose_inlier_count = int(np.sum(pose_mask))
 
-        pose_inlier_ratio = (
-            pose_inlier_count /
-            essential_inliers
-        )
+        pose_inlier_ratio = pose_inlier_count / essential_inliers
 
         if pose_inlier_ratio < self.min_pose_inlier_ratio:
             return None
@@ -278,46 +232,29 @@ class RelativePoseEstimator:
         # 6. Triangulated points
         # --------------------------------------------------
 
-        points_3d = (
-            triangulated_points[:3]
-            / triangulated_points[3]
-        )
+        points_3d = triangulated_points[:3] / triangulated_points[3]
 
         Z1 = points_3d[2]
 
-        points_camera2 = (
-            R @ points_3d
-            + t.reshape(3, 1)
-        )
+        points_camera2 = R @ points_3d + t.reshape(3, 1)
 
         Z2 = points_camera2[2]
 
-        positive_depth = (
-            (Z1 > 0)
-            & (Z2 > 0)
-        )
+        positive_depth = (Z1 > 0) & (Z2 > 0)
 
-        cheirality_ratio = (
-            np.sum(positive_depth)
-            / len(points_3d.T)
-        )
+        cheirality_ratio = np.sum(positive_depth) / len(points_3d.T)
 
         # --------------------------------------------------
         # 7. Reprojection
         # --------------------------------------------------
 
-        projected_1 = (
-            points_3d[:2]
-            / points_3d[2]
-        ).T
+        projected_1 = (points_3d[:2] / points_3d[2]).T
 
-        projected_2 = (
-            self.project_normalized(
-                points_3d,
-                R,
-                t,
-            ).T
-        )
+        projected_2 = self.project_normalized(
+            points_3d,
+            R,
+            t,
+        ).T
 
         error_1 = np.linalg.norm(
             projected_1 - previous_inliers,
@@ -334,9 +271,7 @@ class RelativePoseEstimator:
             error_2,
         )
 
-        reprojection_median = float(
-            np.median(reprojection_error)
-        )
+        reprojection_median = float(np.median(reprojection_error))
 
         reprojection_p95 = float(
             np.percentile(
@@ -349,25 +284,19 @@ class RelativePoseEstimator:
         # 8. Parallax
         # --------------------------------------------------
 
-        parallax = (
-            self.compute_triangulation_parallax(
-                points_3d,
-                R,
-                t,
-            )
+        parallax = self.compute_triangulation_parallax(
+            points_3d,
+            R,
+            t,
         )
 
-        parallax_median_deg = float(
-            np.median(parallax)
-        )
+        parallax_median_deg = float(np.median(parallax))
 
         # --------------------------------------------------
         # 9. Rotation
         # --------------------------------------------------
 
-        rotation_deg = (
-            self.rotation_angle_degrees(R)
-        )
+        rotation_deg = self.rotation_angle_degrees(R)
 
         # --------------------------------------------------
         # 10. Quality
@@ -398,27 +327,17 @@ class RelativePoseEstimator:
         quality = RelativePoseQuality(
             frame_i=frame_i,
             frame_j=frame_j,
-
             tracks=tracks,
-
             essential_inliers=essential_inliers,
             essential_inlier_ratio=essential_inlier_ratio,
-
             pose_inliers=pose_inlier_count,
             pose_inlier_ratio=pose_inlier_ratio,
-
             rotation_deg=rotation_deg,
-            translation_norm=float(
-                np.linalg.norm(t)
-            ),
-
+            translation_norm=float(np.linalg.norm(t)),
             parallax_median_deg=parallax_median_deg,
-
             reprojection_median=reprojection_median,
             reprojection_p95=reprojection_p95,
-
             cheirality_ratio=cheirality_ratio,
-
             quality_score=score,
             is_valid=is_valid,
         )
@@ -426,17 +345,12 @@ class RelativePoseEstimator:
         return RelativePoseResult(
             rotation=R,
             translation=t.reshape(3),
-
             essential_matrix=E,
-
             quality=quality,
-
             previous_points=previous_filtered,
             current_points=current_filtered,
-
             essential_mask=essential_mask,
             pose_mask=pose_mask,
-
             triangulated_points=triangulated_points,
         )
 
@@ -460,20 +374,14 @@ class RelativePoseEstimator:
             1.0,
         )
 
-        reprojection_score = np.exp(
-            -reprojection_median / 0.002
-        )
+        reprojection_score = np.exp(-reprojection_median / 0.002)
 
         score = (
             0.25 * essential_inlier_ratio
-            +
-            0.20 * pose_inlier_ratio
-            +
-            0.20 * parallax_score
-            +
-            0.20 * reprojection_score
-            +
-            0.15 * cheirality_ratio
+            + 0.20 * pose_inlier_ratio
+            + 0.20 * parallax_score
+            + 0.20 * reprojection_score
+            + 0.15 * cheirality_ratio
         )
 
         return float(score)

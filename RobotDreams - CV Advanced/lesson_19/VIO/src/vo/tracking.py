@@ -32,20 +32,16 @@ class FeatureTracker:
         previous_gray = self._to_gray(previous_image)
         current_gray = self._to_gray(current_image)
 
-        points = previous_points.astype(
-            np.float32
-        ).reshape(-1, 1, 2)
+        points = previous_points.astype(np.float32).reshape(-1, 1, 2)
 
         # --------------------------------------------------
         # Forward: previous -> current
         # --------------------------------------------------
 
-        current_points, status, error = (
-            self._calc_optical_flow(
-                previous_gray,
-                current_gray,
-                points,
-            )
+        current_points, status, error = self._calc_optical_flow(
+            previous_gray,
+            current_gray,
+            points,
         )
 
         if current_points is None:
@@ -70,12 +66,10 @@ class FeatureTracker:
         # Backward: current -> previous
         # --------------------------------------------------
 
-        backward_points, backward_status, _ = (
-            self._calc_optical_flow(
-                current_gray,
-                previous_gray,
-                current_valid.reshape(-1, 1, 2),
-            )
+        backward_points, backward_status, _ = self._calc_optical_flow(
+            current_gray,
+            previous_gray,
+            current_valid.reshape(-1, 1, 2),
         )
 
         if backward_points is None:
@@ -93,11 +87,8 @@ class FeatureTracker:
             axis=1,
         )
 
-        fb_valid = (
-            backward_status == 1
-        ) & (
-            forward_backward_error
-            <= self.config.max_forward_backward_error
+        fb_valid = (backward_status == 1) & (
+            forward_backward_error <= self.config.max_forward_backward_error
         )
         forward_indices = np.flatnonzero(forward_valid)
 
@@ -117,8 +108,7 @@ class FeatureTracker:
         points: np.ndarray,
     ):
         criteria = (
-            cv2.TERM_CRITERIA_EPS
-            | cv2.TERM_CRITERIA_COUNT,
+            cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
             self.config.max_iterations,
             self.config.epsilon,
         )
@@ -144,9 +134,7 @@ class FeatureTracker:
                 cv2.COLOR_BGR2GRAY,
             )
 
-        raise ValueError(
-            f"Unsupported image shape: {image.shape}"
-        )
+        raise ValueError(f"Unsupported image shape: {image.shape}")
 
     @staticmethod
     def _empty_result() -> FeatureTracks:

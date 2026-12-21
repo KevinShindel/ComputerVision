@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+
 import numpy as np
 
 
@@ -63,9 +64,7 @@ class LocalTrackManager:
         points = np.asarray(points, dtype=np.float32)
 
         if points.ndim != 2 or points.shape[1] != 2:
-            raise ValueError(
-                "points must have shape (N, 2)."
-            )
+            raise ValueError("points must have shape (N, 2).")
 
         new_ids = []
 
@@ -120,8 +119,7 @@ class LocalTrackManager:
 
         if len(track_ids) != len(current_points):
             raise ValueError(
-                "track_ids and current_points must have "
-                "the same length."
+                "track_ids and current_points must have " "the same length."
             )
 
         new_active_ids = set()
@@ -137,13 +135,9 @@ class LocalTrackManager:
 
             track = self.tracks[track_id]
 
-            track.points.append(
-                point.copy()
-            )
+            track.points.append(point.copy())
 
-            track.frame_ids.append(
-                frame_id
-            )
+            track.frame_ids.append(frame_id)
 
             # Update frame index map for this track
             self._frame_indexes[track_id][frame_id] = len(track.frame_ids) - 1
@@ -167,9 +161,7 @@ class LocalTrackManager:
         """
 
         for track_id in track_ids:
-            self.active_track_ids.discard(
-                int(track_id)
-            )
+            self.active_track_ids.discard(int(track_id))
 
     # ------------------------------------------------------------------
     # ACTIVE TRACKS
@@ -184,12 +176,7 @@ class LocalTrackManager:
 
     def get_active_tracks(self) -> list[FeatureTrack]:
 
-        return [
-            self.tracks[track_id]
-            for track_id in sorted(
-                self.active_track_ids
-            )
-        ]
+        return [self.tracks[track_id] for track_id in sorted(self.active_track_ids)]
 
     def get_active_points(self) -> np.ndarray:
 
@@ -202,10 +189,7 @@ class LocalTrackManager:
             )
 
         return np.asarray(
-            [
-                track.current_point
-                for track in tracks
-            ],
+            [track.current_point for track in tracks],
             dtype=np.float32,
         )
 
@@ -215,9 +199,7 @@ class LocalTrackManager:
 
     def get_tracks(self) -> list[FeatureTrack]:
 
-        return list(
-            self.tracks.values()
-        )
+        return list(self.tracks.values())
 
     def num_tracks(self) -> int:
 
@@ -225,9 +207,7 @@ class LocalTrackManager:
 
     def num_active_tracks(self) -> int:
 
-        return len(
-            self.active_track_ids
-        )
+        return len(self.active_track_ids)
 
     # ------------------------------------------------------------------
     # TRACK QUERY
@@ -264,26 +244,17 @@ class LocalTrackManager:
             if frame_indexes is None:
                 continue
 
-            if (
-                frame_i not in frame_indexes
-                or frame_j not in frame_indexes
-            ):
+            if frame_i not in frame_indexes or frame_j not in frame_indexes:
                 continue
 
             index_i = frame_indexes[frame_i]
             index_j = frame_indexes[frame_j]
 
-            previous_points.append(
-                track.points[index_i]
-            )
+            previous_points.append(track.points[index_i])
 
-            current_points.append(
-                track.points[index_j]
-            )
+            current_points.append(track.points[index_j])
 
-            track_ids.append(
-                track.track_id
-            )
+            track_ids.append(track.track_id)
 
         if not previous_points:
             return None
@@ -310,10 +281,7 @@ class LocalTrackManager:
     def get_track_length_statistics(self):
 
         lengths = np.asarray(
-            [
-                track.age
-                for track in self.tracks.values()
-            ],
+            [track.age for track in self.tracks.values()],
             dtype=np.int32,
         )
 
@@ -328,14 +296,11 @@ class LocalTrackManager:
         return {
             "count": len(lengths),
             "min": int(lengths.min()),
-            "median": float(
-                np.median(lengths)
-            ),
+            "median": float(np.median(lengths)),
             "max": int(lengths.max()),
         }
 
 
-import cv2
 import numpy as np
 
 
@@ -353,13 +318,9 @@ class LocalTrackBuilder:
         self.tracker = tracker
         self.track_manager = track_manager
 
-        self.min_distance = float(
-            min_distance
-        )
+        self.min_distance = float(min_distance)
 
-        self.max_features = int(
-            max_features
-        )
+        self.max_features = int(max_features)
 
     # ------------------------------------------------------------------
     # INITIALIZATION
@@ -410,17 +371,11 @@ class LocalTrackBuilder:
             status = result.status
 
             # Valid tracked points
-            valid = (
-                status.astype(bool)
-            )
+            valid = status.astype(bool)
 
-            tracked_points = (
-                current_points[valid]
-            )
+            tracked_points = current_points[valid]
 
-            tracked_track_ids = previous_track_ids[
-                result.previous_indices
-            ]
+            tracked_track_ids = previous_track_ids[result.previous_indices]
 
         else:
 
@@ -448,9 +403,7 @@ class LocalTrackBuilder:
         # 3. Detect new features
         # --------------------------------------------------------------
 
-        new_points = self.detector.detect(
-            current_image
-        )
+        new_points = self.detector.detect(current_image)
 
         # --------------------------------------------------------------
         # 4. Remove points too close to existing tracks
@@ -465,14 +418,9 @@ class LocalTrackBuilder:
         # 5. Limit total active tracks
         # --------------------------------------------------------------
 
-        active_count = (
-            self.track_manager.num_active_tracks()
-        )
+        active_count = self.track_manager.num_active_tracks()
 
-        remaining = (
-            self.max_features
-            - active_count
-        )
+        remaining = self.max_features - active_count
 
         if remaining <= 0:
 
@@ -483,9 +431,7 @@ class LocalTrackBuilder:
 
         elif len(new_points) > remaining:
 
-            new_points = new_points[
-                :remaining
-            ]
+            new_points = new_points[:remaining]
 
         # --------------------------------------------------------------
         # 6. Create new tracks
@@ -499,20 +445,10 @@ class LocalTrackBuilder:
             )
 
         return {
-            "tracked": len(
-                tracked_points
-            ),
-            "new": len(
-                new_points
-            ),
-            "active": (
-                self.track_manager
-                .num_active_tracks()
-            ),
-            "total": (
-                self.track_manager
-                .num_tracks()
-            ),
+            "tracked": len(tracked_points),
+            "new": len(new_points),
+            "active": (self.track_manager.num_active_tracks()),
+            "total": (self.track_manager.num_tracks()),
         }
 
     # ------------------------------------------------------------------
@@ -531,17 +467,17 @@ class LocalTrackBuilder:
         if len(existing_points) == 0:
             return new_points
 
-        min_distance_sq = self.min_distance ** 2
+        min_distance_sq = self.min_distance**2
         new_points = np.asarray(new_points, dtype=np.float32)
         existing_points = np.asarray(existing_points, dtype=np.float32)
 
         keep_mask = np.ones(len(new_points), dtype=bool)
         chunk_size = 512
         for start in range(0, len(new_points), chunk_size):
-            chunk = new_points[start:start + chunk_size]
+            chunk = new_points[start : start + chunk_size]
             diff = chunk[:, np.newaxis, :] - existing_points[np.newaxis, :, :]
             nearest_sq = np.min(np.sum(diff * diff, axis=2), axis=1)
-            keep_mask[start:start + chunk_size] = nearest_sq >= min_distance_sq
+            keep_mask[start : start + chunk_size] = nearest_sq >= min_distance_sq
 
         if not np.any(keep_mask):
             return np.empty((0, 2), dtype=np.float32)

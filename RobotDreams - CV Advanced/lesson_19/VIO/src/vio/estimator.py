@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-
 from src.dataset.models import BiasAwareVIOState, IMUPreintegration
 
 
@@ -81,11 +80,7 @@ class FullVIOEstimator:
         self,
         config: VIOEstimatorConfig | None = None,
     ):
-        self.config = (
-            VIOEstimatorConfig()
-            if config is None
-            else config
-        )
+        self.config = VIOEstimatorConfig() if config is None else config
 
         self.gravity = (
             np.array(
@@ -172,14 +167,10 @@ class FullVIOEstimator:
             raise ValueError("rotation must have shape (3,3)")
 
         if ba.shape != (3,):
-            raise ValueError(
-                "accelerometer_bias must have shape (3,)"
-            )
+            raise ValueError("accelerometer_bias must have shape (3,)")
 
         if bg.shape != (3,):
-            raise ValueError(
-                "gyroscope_bias must have shape (3,)"
-            )
+            raise ValueError("gyroscope_bias must have shape (3,)")
 
         self.state = BiasAwareVIOState(
             timestamp=float(timestamp),
@@ -202,9 +193,7 @@ class FullVIOEstimator:
 
         position_sigma = self.config.initial_position_sigma
         velocity_sigma = self.config.initial_velocity_sigma
-        rotation_sigma = np.deg2rad(
-            self.config.initial_rotation_sigma_deg
-        )
+        rotation_sigma = np.deg2rad(self.config.initial_rotation_sigma_deg)
         accel_bias_sigma = self.config.initial_accel_bias_sigma
         gyro_bias_sigma = self.config.initial_gyro_bias_sigma
 
@@ -226,16 +215,12 @@ class FullVIOEstimator:
     ) -> BiasAwareVIOState:
 
         if not self.initialized:
-            raise RuntimeError(
-                "VIO estimator must be initialized before predict()"
-            )
+            raise RuntimeError("VIO estimator must be initialized before predict()")
 
         dt = float(preintegration.delta_time)
 
         if dt <= 0.0:
-            raise ValueError(
-                "Preintegration delta_time must be positive"
-            )
+            raise ValueError("Preintegration delta_time must be positive")
 
         state = self.state
 
@@ -261,23 +246,12 @@ class FullVIOEstimator:
         # Nominal state propagation.
         R_j = R_i @ dR
 
-        v_j = (
-            v_i
-            + self.gravity * dt
-            + R_i @ dv
-        )
+        v_j = v_i + self.gravity * dt + R_i @ dv
 
-        p_j = (
-            p_i
-            + v_i * dt
-            + 0.5 * self.gravity * dt * dt
-            + R_i @ dp
-        )
+        p_j = p_i + v_i * dt + 0.5 * self.gravity * dt * dt + R_i @ dp
 
         self.state = BiasAwareVIOState(
-            timestamp=float(
-                preintegration.end_timestamp
-            ),
+            timestamp=float(preintegration.end_timestamp),
             position=p_j,
             velocity=v_j,
             rotation=R_j,
@@ -335,24 +309,19 @@ class FullVIOEstimator:
         F[12:15, 12:15] = np.eye(3)
 
         # Approximate position / velocity sensitivity to accel bias.
-        F[0:3, 9:12] = (
-            -0.5
-            * R_i
-            * dt
-            * dt
-        )
+        F[0:3, 9:12] = -0.5 * R_i * dt * dt
 
-        F[3:6, 9:12] = (
-            -R_i
-            * dt
-        )
+        F[3:6, 9:12] = -R_i * dt
 
         # Rotation-error sensitivity to the preintegrated velocity.
-        dv_skew = np.array([
-            [0.0, -dv[2], dv[1]],
-            [dv[2], 0.0, -dv[0]],
-            [-dv[1], dv[0], 0.0],
-        ], dtype=np.float64)
+        dv_skew = np.array(
+            [
+                [0.0, -dv[2], dv[1]],
+                [dv[2], 0.0, -dv[0]],
+                [-dv[1], dv[0], 0.0],
+            ],
+            dtype=np.float64,
+        )
         F[3:6, 6:9] = -R_i @ dv_skew
 
         # Gyro bias sensitivity.
@@ -367,49 +336,21 @@ class FullVIOEstimator:
         accel_var = self.config.accel_noise**2
         gyro_var = self.config.gyro_noise**2
 
-        accel_bias_var = (
-            self.config.accel_bias_noise**2
-        )
+        accel_bias_var = self.config.accel_bias_noise**2
 
-        gyro_bias_var = (
-            self.config.gyro_bias_noise**2
-        )
+        gyro_bias_var = self.config.gyro_bias_noise**2
 
-        Q[3:6, 3:6] = (
-            np.eye(3)
-            * accel_var
-            * dt**2
-        )
+        Q[3:6, 3:6] = np.eye(3) * accel_var * dt**2
 
-        Q[6:9, 6:9] = (
-            np.eye(3)
-            * gyro_var
-            * dt**2
-        )
+        Q[6:9, 6:9] = np.eye(3) * gyro_var * dt**2
 
-        Q[9:12, 9:12] = (
-            np.eye(3)
-            * accel_bias_var
-            * dt
-        )
+        Q[9:12, 9:12] = np.eye(3) * accel_bias_var * dt
 
-        Q[12:15, 12:15] = (
-            np.eye(3)
-            * gyro_bias_var
-            * dt
-        )
+        Q[12:15, 12:15] = np.eye(3) * gyro_bias_var * dt
 
-        self.covariance = (
-            F
-            @ self.covariance
-            @ F.T
-            + Q
-        )
+        self.covariance = F @ self.covariance @ F.T + Q
 
-        self.covariance = 0.5 * (
-            self.covariance
-            + self.covariance.T
-        )
+        self.covariance = 0.5 * (self.covariance + self.covariance.T)
 
     # ==============================================================================================
     # VO update
@@ -424,14 +365,10 @@ class FullVIOEstimator:
     ) -> BiasAwareVIOState:
 
         if not self.initialized:
-            raise RuntimeError(
-                "VIO estimator must be initialized before update_vo()"
-            )
+            raise RuntimeError("VIO estimator must be initialized before update_vo()")
 
         if position is None and rotation is None:
-            raise ValueError(
-                "At least one VO measurement must be provided"
-            )
+            raise ValueError("At least one VO measurement must be provided")
 
         if position is not None:
             position = np.asarray(position, dtype=np.float64)
@@ -444,9 +381,7 @@ class FullVIOEstimator:
             if rotation.shape != (3, 3) or not np.all(np.isfinite(rotation)):
                 raise ValueError("rotation must be finite with shape (3,3)")
             rotation = (
-                self.camera_to_imu_rotation
-                @ rotation
-                @ self.camera_to_imu_rotation.T
+                self.camera_to_imu_rotation @ rotation @ self.camera_to_imu_rotation.T
             )
 
         if position is not None:
@@ -487,10 +422,7 @@ class FullVIOEstimator:
 
         H[:, 0:3] = np.eye(3)
 
-        residual = (
-            measured_position
-            - self.state.position
-        )
+        residual = measured_position - self.state.position
 
         R_meas = np.eye(3) * noise**2
 
@@ -513,10 +445,7 @@ class FullVIOEstimator:
         R_current = self.state.rotation
 
         # Error rotation from current estimate to measurement.
-        R_error = (
-            R_current.T
-            @ measured_rotation
-        )
+        R_error = R_current.T @ measured_rotation
 
         rvec, _ = cv2.Rodrigues(R_error)
 
@@ -553,28 +482,20 @@ class FullVIOEstimator:
     ):
         P = self.covariance
 
-        S = (
-            H
-            @ P
-            @ H.T
-            + measurement_covariance
-        )
+        S = H @ P @ H.T + measurement_covariance
 
         mahalanobis = 0.0
         if residual.size:
             try:
                 innovation = residual.reshape(-1)
-                mahalanobis = float(
-                    innovation @ np.linalg.solve(S, innovation)
-                )
+                mahalanobis = float(innovation @ np.linalg.solve(S, innovation))
             except np.linalg.LinAlgError:
                 S_pinv = np.linalg.pinv(S)
                 mahalanobis = float(innovation @ S_pinv @ innovation)
 
         self.last_update_mahalanobis = mahalanobis
         self.last_update_accepted = (
-            not self.config.enable_vo_outlier_rejection
-            or mahalanobis <= gate_threshold
+            not self.config.enable_vo_outlier_rejection or mahalanobis <= gate_threshold
         )
         if not self.last_update_accepted:
             return
@@ -587,10 +508,7 @@ class FullVIOEstimator:
                 PHt.T,
             ).T
         except np.linalg.LinAlgError:
-            K = (
-                PHt
-                @ np.linalg.pinv(S)
-            )
+            K = PHt @ np.linalg.pinv(S)
 
         delta_x = K @ residual
 
@@ -604,19 +522,9 @@ class FullVIOEstimator:
         # Joseph form.
         A = I - K @ H
 
-        self.covariance = (
-            A
-            @ P
-            @ A.T
-            + K
-            @ measurement_covariance
-            @ K.T
-        )
+        self.covariance = A @ P @ A.T + K @ measurement_covariance @ K.T
 
-        self.covariance = 0.5 * (
-            self.covariance
-            + self.covariance.T
-        )
+        self.covariance = 0.5 * (self.covariance + self.covariance.T)
 
     # ==============================================================================================
     # Error-state injection
@@ -635,35 +543,20 @@ class FullVIOEstimator:
         state = self.state
 
         # Position.
-        position = (
-            state.position
-            + dp
-        )
+        position = state.position + dp
 
         # Velocity.
-        velocity = (
-            state.velocity
-            + dv
-        )
+        velocity = state.velocity + dv
 
         # Rotation.
         dR = self._so3_exp(dtheta)
 
-        rotation = (
-            state.rotation
-            @ dR
-        )
+        rotation = state.rotation @ dR
 
         # Biases.
-        accelerometer_bias = (
-            state.accelerometer_bias
-            + dba
-        )
+        accelerometer_bias = state.accelerometer_bias + dba
 
-        gyroscope_bias = (
-            state.gyroscope_bias
-            + dbg
-        )
+        gyroscope_bias = state.gyroscope_bias + dbg
 
         self.state = BiasAwareVIOState(
             timestamp=state.timestamp,
@@ -687,24 +580,22 @@ class FullVIOEstimator:
             dtype=np.float64,
         )
 
-        R, _ = cv2.Rodrigues(
-            rotation_vector.reshape(3, 1)
-        )
+        R, _ = cv2.Rodrigues(rotation_vector.reshape(3, 1))
 
         return R
 
     def reset(self):
         self.state = None
-        self.covariance = np.zeros((self.ERROR_STATE_SIZE, self.ERROR_STATE_SIZE), dtype=np.float64)
+        self.covariance = np.zeros(
+            (self.ERROR_STATE_SIZE, self.ERROR_STATE_SIZE), dtype=np.float64
+        )
         self.initialized = False
         self.last_update_accepted = True
         self.last_update_mahalanobis = 0.0
 
     def get_state(self) -> BiasAwareVIOState:
         if not self.initialized:
-            raise RuntimeError(
-                "VIO estimator has not been initialized"
-            )
+            raise RuntimeError("VIO estimator has not been initialized")
 
         return self.state
 

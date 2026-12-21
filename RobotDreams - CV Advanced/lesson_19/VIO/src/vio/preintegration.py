@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-
 from src.dataset.models import IMUData, IMUPreintegration
 
 
@@ -53,9 +52,7 @@ class IMUPreintegrator:
         end_timestamp = float(end_timestamp)
 
         if end_timestamp <= start_timestamp:
-            raise ValueError(
-                "end_timestamp must be greater than start_timestamp"
-            )
+            raise ValueError("end_timestamp must be greater than start_timestamp")
 
         self._check_coverage(
             start_timestamp=start_timestamp,
@@ -98,13 +95,9 @@ class IMUPreintegrator:
                 )
 
             # Midpoint measurements.
-            accel_mid = 0.5 * (
-                accel_values[k] + accel_values[k + 1]
-            )
+            accel_mid = 0.5 * (accel_values[k] + accel_values[k + 1])
 
-            gyro_mid = 0.5 * (
-                gyro_values[k] + gyro_values[k + 1]
-            )
+            gyro_mid = 0.5 * (gyro_values[k] + gyro_values[k + 1])
 
             # ----------------------------------------------------------
             # 1. Rotation increment
@@ -137,10 +130,7 @@ class IMUPreintegrator:
             # 3. Position / velocity integration
             # ----------------------------------------------------------
 
-            delta_position += (
-                delta_velocity * dt
-                + 0.5 * accel_initial * dt * dt
-            )
+            delta_position += delta_velocity * dt + 0.5 * accel_initial * dt * dt
 
             delta_velocity += accel_initial * dt
 
@@ -188,41 +178,27 @@ class IMUPreintegrator:
         )
 
         if timestamps.ndim != 1:
-            raise ValueError(
-                f"{name}.timestamps must be 1D"
-            )
+            raise ValueError(f"{name}.timestamps must be 1D")
 
         if values.ndim != 2 or values.shape[1] != 3:
-            raise ValueError(
-                f"{name}.values must have shape (N, 3)"
-            )
+            raise ValueError(f"{name}.values must have shape (N, 3)")
 
         if len(timestamps) != len(values):
-            raise ValueError(
-                f"{name}: timestamp/value length mismatch"
-            )
+            raise ValueError(f"{name}: timestamp/value length mismatch")
 
         if len(timestamps) < 2:
-            raise ValueError(
-                f"{name}: at least two samples are required"
-            )
+            raise ValueError(f"{name}: at least two samples are required")
 
         if not np.all(np.isfinite(timestamps)):
-            raise ValueError(
-                f"{name}: timestamps contain non-finite values"
-            )
+            raise ValueError(f"{name}: timestamps contain non-finite values")
 
         if not np.all(np.isfinite(values)):
-            raise ValueError(
-                f"{name}: values contain non-finite values"
-            )
+            raise ValueError(f"{name}: values contain non-finite values")
 
         dt = np.diff(timestamps)
 
         if np.any(dt <= 0.0):
-            raise ValueError(
-                f"{name}: timestamps must be strictly increasing"
-            )
+            raise ValueError(f"{name}: timestamps must be strictly increasing")
 
     def _check_coverage(
         self,
@@ -292,15 +268,9 @@ class IMUPreintegrator:
             dtype=np.float64,
         )
 
-        accel_inside = accel_t[
-            (accel_t > start_timestamp)
-            & (accel_t < end_timestamp)
-        ]
+        accel_inside = accel_t[(accel_t > start_timestamp) & (accel_t < end_timestamp)]
 
-        gyro_inside = gyro_t[
-            (gyro_t > start_timestamp)
-            & (gyro_t < end_timestamp)
-        ]
+        gyro_inside = gyro_t[(gyro_t > start_timestamp) & (gyro_t < end_timestamp)]
 
         timestamps = np.unique(
             np.concatenate(
@@ -345,10 +315,7 @@ class IMUPreintegrator:
         start_timestamp: float,
         end_timestamp: float,
     ) -> int:
-        mask = (
-            (timestamps >= start_timestamp)
-            & (timestamps <= end_timestamp)
-        )
+        mask = (timestamps >= start_timestamp) & (timestamps <= end_timestamp)
 
         return int(np.count_nonzero(mask))
 
@@ -370,8 +337,6 @@ class IMUPreintegrator:
             dtype=np.float64,
         ).reshape(3)
 
-        rotation_matrix, _ = cv2.Rodrigues(
-            rotation_vector.reshape(3, 1)
-        )
+        rotation_matrix, _ = cv2.Rodrigues(rotation_vector.reshape(3, 1))
 
         return rotation_matrix.astype(np.float64)

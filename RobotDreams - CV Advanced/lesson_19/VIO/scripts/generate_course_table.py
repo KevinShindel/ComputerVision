@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -51,12 +52,18 @@ def generate_comparison_plot() -> Path:
             relative_rmse.append(report["relative_translation_error"]["rmse"])
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
-    axes[0].bar(modes, ate_rmse, color=["tab:green", "tab:orange", "tab:blue"][:len(modes)])
+    axes[0].bar(
+        modes, ate_rmse, color=["tab:green", "tab:orange", "tab:blue"][: len(modes)]
+    )
     axes[0].set_title("Absolute Translation RMSE")
     axes[0].set_ylabel("Meters")
     axes[0].grid(axis="y", alpha=0.25)
 
-    axes[1].bar(modes, relative_rmse, color=["tab:green", "tab:orange", "tab:blue"][:len(modes)])
+    axes[1].bar(
+        modes,
+        relative_rmse,
+        color=["tab:green", "tab:orange", "tab:blue"][: len(modes)],
+    )
     axes[1].set_title("Relative Translation RMSE")
     axes[1].set_ylabel("Meters")
     axes[1].grid(axis="y", alpha=0.25)

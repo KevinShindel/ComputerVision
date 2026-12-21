@@ -15,7 +15,6 @@ import tempfile
 import urllib.request
 import zipfile
 
-
 DEMO_DATASET_URL = "https://download.ifi.uzh.ch/rpg/AGZ_data/AGZ_subset.zip"
 FULL_DATASET_URL = "https://download.ifi.uzh.ch/rpg/AGZ_data/AGZ.zip"
 

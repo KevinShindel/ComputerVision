@@ -10,7 +10,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-
 from src.dataset.loader import DatasetNotFoundError, ZurichMAVDataset
 from src.dataset.models import (
     CameraPose,
@@ -18,6 +17,11 @@ from src.dataset.models import (
     FeatureDetectionConfig,
     FeatureTrackingConfig,
 )
+from src.validation import ValidationMetrics
+from src.vio.bias_preintegration import BiasAwareIMUPreintegrator
+from src.vio.estimator import FullVIOEstimator, VIOEstimatorConfig
+from src.visualization.realtime_vio import RealtimeVIO
+from src.visualization.trajectory_comparison import TrajectoryComparison
 from src.vo.features import FeatureDetector
 from src.vo.frame_selector import AdaptiveFrameSelector, FramePairProvider
 from src.vo.geometry import VisualGeometry
@@ -25,14 +29,14 @@ from src.vo.local_tracks import LocalTrackBuilder, LocalTrackManager
 from src.vo.odometry import MonocularVO
 from src.vo.relative_pose import RelativePoseEstimator
 from src.vo.tracking import FeatureTracker
-from src.vio.bias_preintegration import BiasAwareIMUPreintegrator
-from src.vio.estimator import FullVIOEstimator, VIOEstimatorConfig
-from src.visualization.trajectory_comparison import TrajectoryComparison
-from src.validation import ValidationMetrics
-from src.visualization.realtime_vio import RealtimeVIO
 
 
-def apply_frame_range(camera_frames: list, start_frame: int = 0, end_frame: int | None = None, max_frames: int | None = None) -> list:
+def apply_frame_range(
+    camera_frames: list,
+    start_frame: int = 0,
+    end_frame: int | None = None,
+    max_frames: int | None = None,
+) -> list:
     """Slice camera frames consistently for processing, plotting, visualization, and validation."""
     start_frame = int(start_frame)
     if start_frame < 0:
@@ -58,7 +62,7 @@ def apply_frame_range(camera_frames: list, start_frame: int = 0, end_frame: int 
     if end_index < start_frame:
         raise ValueError("--end-frame must be greater than or equal to --start-frame")
 
-    frame_range = camera_frames[start_frame:end_index + 1]
+    frame_range = camera_frames[start_frame : end_index + 1]
 
     if max_frames is not None:
         max_frames = int(max_frames)
@@ -89,7 +93,9 @@ def build_vo_cache_key(dataset_root: Path, camera_frames: list, config: dict) ->
         ],
         "config": config,
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:20]
 
 
@@ -121,7 +127,9 @@ def save_vo_cache(cache_path: Path, vo: MonocularVO) -> None:
     frame_ids = np.asarray([pose.frame_id for pose in vo.poses], dtype=np.int64)
     rotations = np.asarray([pose.rotation for pose in vo.poses], dtype=np.float64)
     translations = np.asarray([pose.translation for pose in vo.poses], dtype=np.float64)
-    np.savez_compressed(cache_path, frame_ids=frame_ids, rotations=rotations, translations=translations)
+    np.savez_compressed(
+        cache_path, frame_ids=frame_ids, rotations=rotations, translations=translations
+    )
 
 
 def build_vo(dataset: ZurichMAVDataset, camera_frames: list, config: dict):
@@ -158,7 +166,10 @@ def build_vo(dataset: ZurichMAVDataset, camera_frames: list, config: dict):
         track_builder.update(previous_image, current_image, frame_id)
         previous_image = current_image
         if frame_id == 1 or frame_id % 100 == 0 or frame_id == len(camera_frames) - 1:
-            print(f"Feature tracking: {frame_id + 1}/{len(camera_frames)} frames", flush=True)
+            print(
+                f"Feature tracking: {frame_id + 1}/{len(camera_frames)} frames",
+                flush=True,
+            )
 
     calibration = dataset.load_calibration()
     essential_config = EssentialMatrixConfig(
@@ -188,7 +199,9 @@ def build_vo(dataset: ZurichMAVDataset, camera_frames: list, config: dict):
     vo = MonocularVO(
         frame_selector,
         scale=float(config["vo"]["scale"]),
-        normalize_relative_translation=bool(config["vo"]["normalize_relative_translation"]),
+        normalize_relative_translation=bool(
+            config["vo"]["normalize_relative_translation"]
+        ),
     )
     pair_provider = FramePairProvider(tracks)
     for frame_id in range(len(camera_frames)):
@@ -205,12 +218,34 @@ def build_vo(dataset: ZurichMAVDataset, camera_frames: list, config: dict):
 def export_trajectory(path: Path, records: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = [
-        "frame_id", "timestamp", "mode",
-        "px", "py", "pz", "vx", "vy", "vz",
-        "r00", "r01", "r02", "r10", "r11", "r12", "r20", "r21", "r22",
-        "accel_bias_x", "accel_bias_y", "accel_bias_z",
-        "gyro_bias_x", "gyro_bias_y", "gyro_bias_z",
-        "vo_update", "covariance_trace", "update_mahalanobis", "update_accepted",
+        "frame_id",
+        "timestamp",
+        "mode",
+        "px",
+        "py",
+        "pz",
+        "vx",
+        "vy",
+        "vz",
+        "r00",
+        "r01",
+        "r02",
+        "r10",
+        "r11",
+        "r12",
+        "r20",
+        "r21",
+        "r22",
+        "accel_bias_x",
+        "accel_bias_y",
+        "accel_bias_z",
+        "gyro_bias_x",
+        "gyro_bias_y",
+        "gyro_bias_z",
+        "vo_update",
+        "covariance_trace",
+        "update_mahalanobis",
+        "update_accepted",
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -225,12 +260,22 @@ def vo_record(frame_id: int, timestamp: float, pose) -> dict:
         "frame_id": frame_id,
         "timestamp": timestamp,
         "mode": "vo",
-        "px": position[0], "py": position[1], "pz": position[2],
-        "vx": 0.0, "vy": 0.0, "vz": 0.0,
-        "accel_bias_x": 0.0, "accel_bias_y": 0.0, "accel_bias_z": 0.0,
-        "gyro_bias_x": 0.0, "gyro_bias_y": 0.0, "gyro_bias_z": 0.0,
-        "vo_update": True, "covariance_trace": 0.0,
-        "update_mahalanobis": 0.0, "update_accepted": True,
+        "px": position[0],
+        "py": position[1],
+        "pz": position[2],
+        "vx": 0.0,
+        "vy": 0.0,
+        "vz": 0.0,
+        "accel_bias_x": 0.0,
+        "accel_bias_y": 0.0,
+        "accel_bias_z": 0.0,
+        "gyro_bias_x": 0.0,
+        "gyro_bias_y": 0.0,
+        "gyro_bias_z": 0.0,
+        "vo_update": True,
+        "covariance_trace": 0.0,
+        "update_mahalanobis": 0.0,
+        "update_accepted": True,
     }
     for row in range(3):
         for column in range(3):
@@ -238,15 +283,25 @@ def vo_record(frame_id: int, timestamp: float, pose) -> dict:
     return record
 
 
-def vio_record(frame_id: int, timestamp: float, state, vo_update: bool,
-               covariance_trace: float = 0.0, update_mahalanobis: float = 0.0,
-               update_accepted: bool = True) -> dict:
+def vio_record(
+    frame_id: int,
+    timestamp: float,
+    state,
+    vo_update: bool,
+    covariance_trace: float = 0.0,
+    update_mahalanobis: float = 0.0,
+    update_accepted: bool = True,
+) -> dict:
     record = {
         "frame_id": frame_id,
         "timestamp": timestamp,
         "mode": "vio",
-        "px": state.position[0], "py": state.position[1], "pz": state.position[2],
-        "vx": state.velocity[0], "vy": state.velocity[1], "vz": state.velocity[2],
+        "px": state.position[0],
+        "py": state.position[1],
+        "pz": state.position[2],
+        "vx": state.velocity[0],
+        "vy": state.velocity[1],
+        "vz": state.velocity[2],
         "accel_bias_x": state.accelerometer_bias[0],
         "accel_bias_y": state.accelerometer_bias[1],
         "accel_bias_z": state.accelerometer_bias[2],
@@ -263,22 +318,39 @@ def vio_record(frame_id: int, timestamp: float, state, vo_update: bool,
             record[f"r{row}{column}"] = state.rotation[row, column]
     return record
 
-def imu_record(frame_id: int, timestamp: float, position: np.ndarray,
-               velocity: np.ndarray, rotation: np.ndarray) -> dict:
+
+def imu_record(
+    frame_id: int,
+    timestamp: float,
+    position: np.ndarray,
+    velocity: np.ndarray,
+    rotation: np.ndarray,
+) -> dict:
     record = {
-        "frame_id": frame_id, "timestamp": timestamp, "mode": "imu",
-        "px": position[0], "py": position[1], "pz": position[2],
-        "vx": velocity[0], "vy": velocity[1], "vz": velocity[2],
-        "accel_bias_x": 0.0, "accel_bias_y": 0.0, "accel_bias_z": 0.0,
-        "gyro_bias_x": 0.0, "gyro_bias_y": 0.0, "gyro_bias_z": 0.0,
-        "vo_update": False, "covariance_trace": 0.0,
-        "update_mahalanobis": 0.0, "update_accepted": True,
+        "frame_id": frame_id,
+        "timestamp": timestamp,
+        "mode": "imu",
+        "px": position[0],
+        "py": position[1],
+        "pz": position[2],
+        "vx": velocity[0],
+        "vy": velocity[1],
+        "vz": velocity[2],
+        "accel_bias_x": 0.0,
+        "accel_bias_y": 0.0,
+        "accel_bias_z": 0.0,
+        "gyro_bias_x": 0.0,
+        "gyro_bias_y": 0.0,
+        "gyro_bias_z": 0.0,
+        "vo_update": False,
+        "covariance_trace": 0.0,
+        "update_mahalanobis": 0.0,
+        "update_accepted": True,
     }
     for row in range(3):
         for column in range(3):
             record[f"r{row}{column}"] = rotation[row, column]
     return record
-
 
 
 def launch_visualization(
@@ -302,11 +374,13 @@ def launch_visualization(
             continue
         trajectory_frame_ids.append(frame_id)
         trajectory_timestamps.append(float(record["timestamp"]))
-        trajectory_positions.append([
-            float(record["px"]),
-            float(record["py"]),
-            float(record["pz"]),
-        ])
+        trajectory_positions.append(
+            [
+                float(record["px"]),
+                float(record["py"]),
+                float(record["pz"]),
+            ]
+        )
         if bool(record.get("vo_update", False)):
             vo_update_frames.append(frame_id)
 
@@ -359,7 +433,9 @@ def run(args: argparse.Namespace) -> int:
         dataset_root = project_root / dataset_root
     dataset = ZurichMAVDataset(dataset_root)
 
-    strict_camera_loading = bool(config.get("synchronization", {}).get("strict_missing_camera_images", False))
+    strict_camera_loading = bool(
+        config.get("synchronization", {}).get("strict_missing_camera_images", False)
+    )
     load_start = time.perf_counter()
     camera_frames = dataset.load_camera_frames(strict=strict_camera_loading)
 
@@ -372,7 +448,10 @@ def run(args: argparse.Namespace) -> int:
     )
 
     camera_load_elapsed = time.perf_counter() - load_start
-    print(f"Camera loading: {camera_load_elapsed:.2f}s ({len(camera_frames)} frames)", flush=True)
+    print(
+        f"Camera loading: {camera_load_elapsed:.2f}s ({len(camera_frames)} frames)",
+        flush=True,
+    )
 
     report = dataset.validate_dataset()
     coverage = dataset.validate_camera_frame_coverage(camera_frames)
@@ -423,7 +502,9 @@ def run(args: argparse.Namespace) -> int:
         velocity = np.zeros(3, dtype=np.float64)
         rotation = np.eye(3, dtype=np.float64)
         gravity = np.asarray(config["vio"]["gravity"], dtype=np.float64)
-        records.append(imu_record(0, camera_frames[0].timestamp, position, velocity, rotation))
+        records.append(
+            imu_record(0, camera_frames[0].timestamp, position, velocity, rotation)
+        )
         imu_predictions = 0
         for frame_id in range(1, len(camera_frames)):
             previous_frame = camera_frames[frame_id - 1]
@@ -439,13 +520,19 @@ def run(args: argparse.Namespace) -> int:
                 dR = preintegration.delta_rotation
                 dv = preintegration.delta_velocity
                 dp = preintegration.delta_position
-                position = position + velocity * dt + 0.5 * gravity * dt * dt + rotation @ dp
+                position = (
+                    position + velocity * dt + 0.5 * gravity * dt * dt + rotation @ dp
+                )
                 velocity = velocity + gravity * dt + rotation @ dv
                 rotation = rotation @ dR
                 imu_predictions += 1
             except ValueError:
                 pass
-            records.append(imu_record(frame_id, current_frame.timestamp, position, velocity, rotation))
+            records.append(
+                imu_record(
+                    frame_id, current_frame.timestamp, position, velocity, rotation
+                )
+            )
         print(f"IMU predictions: {imu_predictions}")
     else:
         accelerometer = dataset.load_accelerometer()
@@ -453,8 +540,12 @@ def run(args: argparse.Namespace) -> int:
         preintegrator = BiasAwareIMUPreintegrator(accelerometer, gyroscope)
 
         vio_config = dict(config["vio"])
-        initial_accel_bias = np.asarray(vio_config.pop("initial_accel_bias"), dtype=np.float64)
-        initial_gyro_bias = np.asarray(vio_config.pop("initial_gyro_bias"), dtype=np.float64)
+        initial_accel_bias = np.asarray(
+            vio_config.pop("initial_accel_bias"), dtype=np.float64
+        )
+        initial_gyro_bias = np.asarray(
+            vio_config.pop("initial_gyro_bias"), dtype=np.float64
+        )
         vio_config["gravity"] = np.asarray(vio_config["gravity"], dtype=np.float64)
 
         estimator = FullVIOEstimator(VIOEstimatorConfig(**vio_config))
@@ -468,13 +559,15 @@ def run(args: argparse.Namespace) -> int:
         )
 
         initial_state = estimator.get_state()
-        records.append(vio_record(
-            0,
-            camera_frames[0].timestamp,
-            initial_state,
-            vo_update=False,
-            covariance_trace=float(np.trace(estimator.get_covariance())),
-        ))
+        records.append(
+            vio_record(
+                0,
+                camera_frames[0].timestamp,
+                initial_state,
+                vo_update=False,
+                covariance_trace=float(np.trace(estimator.get_covariance())),
+            )
+        )
 
         imu_predictions = 0
         for frame_id in range(1, len(camera_frames)):
@@ -498,23 +591,31 @@ def run(args: argparse.Namespace) -> int:
             mahalanobis = 0.0
             update_accepted = True
             if vo_pose is not None:
-                estimator.update_vo(rotation=np.asarray(vo_pose.rotation, dtype=np.float64))
+                estimator.update_vo(
+                    rotation=np.asarray(vo_pose.rotation, dtype=np.float64)
+                )
                 mahalanobis = float(estimator.last_update_mahalanobis)
                 update_accepted = bool(estimator.last_update_accepted)
-                estimator.update_vo(position=np.asarray(vo_pose.translation, dtype=np.float64))
+                estimator.update_vo(
+                    position=np.asarray(vo_pose.translation, dtype=np.float64)
+                )
                 mahalanobis = float(max(mahalanobis, estimator.last_update_mahalanobis))
-                update_accepted = update_accepted and bool(estimator.last_update_accepted)
+                update_accepted = update_accepted and bool(
+                    estimator.last_update_accepted
+                )
 
             state = estimator.get_state()
-            records.append(vio_record(
-                frame_id,
-                current_frame.timestamp,
-                state,
-                vo_update,
-                covariance_trace=float(np.trace(estimator.get_covariance())),
-                update_mahalanobis=mahalanobis,
-                update_accepted=update_accepted,
-            ))
+            records.append(
+                vio_record(
+                    frame_id,
+                    current_frame.timestamp,
+                    state,
+                    vo_update,
+                    covariance_trace=float(np.trace(estimator.get_covariance())),
+                    update_mahalanobis=mahalanobis,
+                    update_accepted=update_accepted,
+                )
+            )
 
         print(f"IMU predictions: {imu_predictions}")
 
@@ -541,6 +642,7 @@ def run(args: argparse.Namespace) -> int:
         validation_output = Path(args.validation_output)
         validation_output.parent.mkdir(parents=True, exist_ok=True)
         import json
+
         validation_output.write_text(json.dumps(validation, indent=2), encoding="utf-8")
         print(f"Validation: {validation_output}")
 
@@ -567,17 +669,24 @@ def run(args: argparse.Namespace) -> int:
             ground_truth=gt_by_frame,
         )
         comparison.plot_diagnostics(records, plot_dir / "vio_diagnostics.png")
-        comparison.export_summary(plot_dir / "summary.json", {
-            "mode": args.mode,
-            "camera_frames": len(camera_frames),
-            "vo_poses": len(vo.poses),
-            "trajectory_records": len(records),
-            "output": str(output_path),
-            "headless": bool(args.headless),
-            "vo_successful_steps": sum(1 for step in vo.step_history if step.get("success")),
-            "vo_failed_steps": sum(1 for step in vo.step_history if not step.get("success")),
-            "vo_consecutive_failures": int(vo.consecutive_failures),
-        })
+        comparison.export_summary(
+            plot_dir / "summary.json",
+            {
+                "mode": args.mode,
+                "camera_frames": len(camera_frames),
+                "vo_poses": len(vo.poses),
+                "trajectory_records": len(records),
+                "output": str(output_path),
+                "headless": bool(args.headless),
+                "vo_successful_steps": sum(
+                    1 for step in vo.step_history if step.get("success")
+                ),
+                "vo_failed_steps": sum(
+                    1 for step in vo.step_history if not step.get("success")
+                ),
+                "vo_consecutive_failures": int(vo.consecutive_failures),
+            },
+        )
         print(f"Plots: {plot_dir}")
 
     visualize = bool(args.visualize or args.realtime)
@@ -596,25 +705,80 @@ def run(args: argparse.Namespace) -> int:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run the Zurich MAV VO or VIO pipeline")
-    parser.add_argument("--dataset", default=None, help="Dataset directory; defaults to config dataset_root")
-    parser.add_argument("--config", default="config.json", help="JSON pipeline configuration")
+    parser = argparse.ArgumentParser(
+        description="Run the Zurich MAV VO or VIO pipeline"
+    )
+    parser.add_argument(
+        "--dataset",
+        default=None,
+        help="Dataset directory; defaults to config dataset_root",
+    )
+    parser.add_argument(
+        "--config", default="config.json", help="JSON pipeline configuration"
+    )
     parser.add_argument("--mode", choices=("vo", "vio", "imu"), default="vio")
     parser.add_argument("--output", default="outputs/trajectory.csv")
     parser.add_argument("--max-frames", type=int, default=None)
-    parser.add_argument("--plot", action="store_true", help="Generate 2D, 3D, and diagnostic plots")
-    parser.add_argument("--plot-dir", default="outputs/plots", help="Directory for generated plots")
-    parser.add_argument("--headless", action="store_true", help="Disable realtime GUI presentation")
-    parser.add_argument("--realtime", action="store_true", help="Backward-compatible alias for --visualize")
-    parser.add_argument("--visualize", action="store_true", help="Replay the dataset and computed trajectory in a realtime OpenCV window")
-    parser.add_argument("--visualization-delay-ms", type=int, default=33, help="Playback delay in milliseconds (normal is 33)")
-    parser.add_argument("--validate", action="store_true", help="Calculate trajectory metrics against GroundTruthAGL")
-    parser.add_argument("--validation-output", default="outputs/validation.json", help="Validation JSON output")
-    parser.add_argument("--start-frame", type=int, default=0, help="First camera frame to process (inclusive)")
-    parser.add_argument("--end-frame", type=int, default=None, help="Last camera frame to process (inclusive); overrides validation-only behavior")
-    parser.add_argument("--cache-dir", default="outputs/cache", help="Directory for reusable VO pose caches")
-    parser.add_argument("--no-cache", action="store_true", help="Disable reading and writing VO caches")
-    parser.add_argument("--force-recompute", action="store_true", help="Ignore an existing VO cache and recompute")
+    parser.add_argument(
+        "--plot", action="store_true", help="Generate 2D, 3D, and diagnostic plots"
+    )
+    parser.add_argument(
+        "--plot-dir", default="outputs/plots", help="Directory for generated plots"
+    )
+    parser.add_argument(
+        "--headless", action="store_true", help="Disable realtime GUI presentation"
+    )
+    parser.add_argument(
+        "--realtime",
+        action="store_true",
+        help="Backward-compatible alias for --visualize",
+    )
+    parser.add_argument(
+        "--visualize",
+        action="store_true",
+        help="Replay the dataset and computed trajectory in a realtime OpenCV window",
+    )
+    parser.add_argument(
+        "--visualization-delay-ms",
+        type=int,
+        default=33,
+        help="Playback delay in milliseconds (normal is 33)",
+    )
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="Calculate trajectory metrics against GroundTruthAGL",
+    )
+    parser.add_argument(
+        "--validation-output",
+        default="outputs/validation.json",
+        help="Validation JSON output",
+    )
+    parser.add_argument(
+        "--start-frame",
+        type=int,
+        default=0,
+        help="First camera frame to process (inclusive)",
+    )
+    parser.add_argument(
+        "--end-frame",
+        type=int,
+        default=None,
+        help="Last camera frame to process (inclusive); overrides validation-only behavior",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        default="outputs/cache",
+        help="Directory for reusable VO pose caches",
+    )
+    parser.add_argument(
+        "--no-cache", action="store_true", help="Disable reading and writing VO caches"
+    )
+    parser.add_argument(
+        "--force-recompute",
+        action="store_true",
+        help="Ignore an existing VO cache and recompute",
+    )
     return parser.parse_args()
 
 

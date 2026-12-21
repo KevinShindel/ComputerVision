@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import cv2
 import numpy as np
-
 from src.validation import apply_alignment, sim3_align
 
 
@@ -16,12 +14,12 @@ class RealtimeVIOState:
     timestamp: float
 
     vio_position: np.ndarray
-    gt_position: Optional[np.ndarray]
+    gt_position: np.ndarray | None
 
-    position_error: Optional[float]
+    position_error: float | None
 
     vo_updated: bool
-    vo_frame_id: Optional[int]
+    vo_frame_id: int | None
 
 
 class RealtimeVIO:
@@ -56,12 +54,12 @@ class RealtimeVIO:
         trajectory_timestamps: np.ndarray,
         gt_positions: np.ndarray,
         gt_timestamps: np.ndarray,
-        vo_update_frames: Optional[list[int]] = None,
+        vo_update_frames: list[int] | None = None,
         playback_delay_ms: int = 33,
         window_name: str = "Zurich MAV Realtime VIO",
-        trail_length: Optional[int] = None,
+        trail_length: int | None = None,
         show_gt: bool = True,
-        camera_frames: Optional[list] = None,
+        camera_frames: list | None = None,
     ):
         self.dataset = dataset
         self.camera_frames = camera_frames
@@ -91,9 +89,7 @@ class RealtimeVIO:
             dtype=np.float64,
         )
 
-        self.vo_update_frames = set(
-            int(x) for x in (vo_update_frames or [])
-        )
+        self.vo_update_frames = set(int(x) for x in (vo_update_frames or []))
 
         self.playback_delay_ms = int(playback_delay_ms)
         self.window_name = window_name
@@ -140,7 +136,9 @@ class RealtimeVIO:
             right = np.clip(right, 0, len(gt_t) - 1)
             left = np.clip(right - 1, 0, len(gt_t) - 1)
 
-            choose_right = np.abs(gt_t[right] - trajectory_t) <= np.abs(trajectory_t - gt_t[left])
+            choose_right = np.abs(gt_t[right] - trajectory_t) <= np.abs(
+                trajectory_t - gt_t[left]
+            )
             indices = np.where(choose_right, right, left)
 
             for frame_id, index in zip(self.trajectory_frame_ids, indices):
@@ -168,10 +166,14 @@ class RealtimeVIO:
             gt_order = np.argsort(gt_t)
             sorted_gt_t = gt_t[gt_order]
             sorted_gt_positions = self.gt_positions[gt_order]
-            right = np.searchsorted(sorted_gt_t, self.trajectory_timestamps, side="left")
+            right = np.searchsorted(
+                sorted_gt_t, self.trajectory_timestamps, side="left"
+            )
             right = np.clip(right, 0, len(sorted_gt_t) - 1)
             left = np.clip(right - 1, 0, len(sorted_gt_t) - 1)
-            choose_right = np.abs(sorted_gt_t[right] - self.trajectory_timestamps) <= np.abs(self.trajectory_timestamps - sorted_gt_t[left])
+            choose_right = np.abs(
+                sorted_gt_t[right] - self.trajectory_timestamps
+            ) <= np.abs(self.trajectory_timestamps - sorted_gt_t[left])
             nearest_indices = np.where(choose_right, right, left)
         else:
             nearest_indices = np.empty(0, dtype=np.int64)
@@ -200,14 +202,10 @@ class RealtimeVIO:
         )
 
     def _get_aligned_vio_position(self, frame_id: int) -> np.ndarray:
-        indices = np.where(
-            self.trajectory_frame_ids == frame_id
-        )[0]
+        indices = np.where(self.trajectory_frame_ids == frame_id)[0]
 
         if len(indices) == 0:
-            previous = np.where(
-                self.trajectory_frame_ids <= frame_id
-            )[0]
+            previous = np.where(self.trajectory_frame_ids <= frame_id)[0]
 
             if len(previous) == 0:
                 return self._aligned_trajectory_positions[0].copy()
@@ -221,15 +219,11 @@ class RealtimeVIO:
     # ------------------------------------------------------------------
 
     def _get_vio_position(self, frame_id: int) -> np.ndarray:
-        indices = np.where(
-            self.trajectory_frame_ids == frame_id
-        )[0]
+        indices = np.where(self.trajectory_frame_ids == frame_id)[0]
 
         if len(indices) == 0:
             # Hold the last available VIO state.
-            previous = np.where(
-                self.trajectory_frame_ids <= frame_id
-            )[0]
+            previous = np.where(self.trajectory_frame_ids <= frame_id)[0]
 
             if len(previous) == 0:
                 return self.trajectory_positions[0].copy()
@@ -245,7 +239,9 @@ class RealtimeVIO:
     def _get_image(self, frame_id: int):
         camera_frames = self.camera_frames or self.dataset.load_camera_frames()
         frame = camera_frames[frame_id]
-        image = __import__("cv2").imread(str(frame.image_path), __import__("cv2").IMREAD_COLOR)
+        image = __import__("cv2").imread(
+            str(frame.image_path), __import__("cv2").IMREAD_COLOR
+        )
         if image is None:
             return self.dataset.get_image(frame_id)
         return image
@@ -260,15 +256,13 @@ class RealtimeVIO:
     def _calculate_error(
         self,
         aligned_vio_position: np.ndarray,
-        gt_position: Optional[np.ndarray],
-    ) -> Optional[float]:
+        gt_position: np.ndarray | None,
+    ) -> float | None:
 
         if gt_position is None:
             return None
 
-        return float(
-            np.linalg.norm(aligned_vio_position - gt_position)
-        )
+        return float(np.linalg.norm(aligned_vio_position - gt_position))
 
     # ------------------------------------------------------------------
     # Video overlay
@@ -305,7 +299,11 @@ class RealtimeVIO:
 
         lines = [
             ("Zurich MAV — Realtime VIO", (255, 255, 255), 0.58),
-            (f"Frame: {state.frame_id}  /  Image ID: {state.image_id}", (220, 220, 220), 0.48),
+            (
+                f"Frame: {state.frame_id}  /  Image ID: {state.image_id}",
+                (220, 220, 220),
+                0.48,
+            ),
             (f"Timestamp: {state.timestamp:.6f} s", (220, 220, 220), 0.48),
             ("", (255, 255, 255), 0.45),
             (f"Position X: {p[0]: .4f} m", (100, 220, 255), 0.48),
@@ -351,9 +349,7 @@ class RealtimeVIO:
         image = self._get_image(frame_id)
 
         if image is None:
-            raise RuntimeError(
-                f"Unable to load camera frame {frame_id}"
-            )
+            raise RuntimeError(f"Unable to load camera frame {frame_id}")
 
         image = image.copy()
 
@@ -367,9 +363,7 @@ class RealtimeVIO:
             gt_position,
         )
 
-        vo_updated = (
-            frame_id in self.vo_update_frames
-        )
+        vo_updated = frame_id in self.vo_update_frames
 
         state = RealtimeVIOState(
             frame_id=frame_id,
@@ -428,9 +422,7 @@ class RealtimeVIO:
             if frame_id >= total_frames:
                 break
 
-            dashboard = self._render_frame(
-                frame_id
-            )
+            dashboard = self._render_frame(frame_id)
 
             cv2.imshow(
                 self.window_name,
@@ -465,16 +457,12 @@ class RealtimeVIO:
 
             # Playback speed
             if key in self.speed_delays:
-                self.playback_delay_ms = (
-                    self.speed_delays[key]
-                )
+                self.playback_delay_ms = self.speed_delays[key]
                 continue
 
             if not self.paused:
                 self.current_frame += 1
 
-        cv2.destroyWindow(
-            self.window_name
-        )
+        cv2.destroyWindow(self.window_name)
 
         self.running = False

@@ -1,10 +1,9 @@
 import itertools
-import pandas as pd
+
 import numpy as np
-
+import pandas as pd
 from src.dataset.loader import ZurichMAVDataset
-from src.validation import sim3_align, apply_alignment
-
+from src.validation import apply_alignment, sim3_align
 
 dataset = ZurichMAVDataset("dataset")
 camera_frames = dataset.load_camera_frames()[:350]
@@ -44,10 +43,13 @@ for permutation in itertools.permutations(range(3)):
     for signs in itertools.product((-1.0, 1.0), repeat=3):
         permuted = source[:, permutation] * np.asarray(signs)
         rotation, permuted_scale, translation = sim3_align(permuted, target)
-        permuted_aligned = apply_alignment(permuted, rotation, permuted_scale, translation)
-        permuted_rmse = np.sqrt(np.mean(np.sum((permuted_aligned - target) ** 2, axis=1)))
+        permuted_aligned = apply_alignment(
+            permuted, rotation, permuted_scale, translation
+        )
+        permuted_rmse = np.sqrt(
+            np.mean(np.sum((permuted_aligned - target) ** 2, axis=1))
+        )
         fits.append((permuted_rmse, permutation, signs, permuted_scale))
 
 for fit in sorted(fits)[:12]:
     print("Permutation fit:", fit)
-

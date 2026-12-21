@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-
 from src.dataset.models import IMUData, IMUPreintegration
 
 
@@ -42,15 +41,19 @@ class BiasAwareIMUPreintegrator:
         end_timestamp = float(end_timestamp)
 
         if end_timestamp <= start_timestamp:
-            raise ValueError(
-                "end_timestamp must be greater than start_timestamp"
-            )
+            raise ValueError("end_timestamp must be greater than start_timestamp")
 
-        ba = np.zeros(3, dtype=np.float64) if accelerometer_bias is None \
+        ba = (
+            np.zeros(3, dtype=np.float64)
+            if accelerometer_bias is None
             else np.asarray(accelerometer_bias, dtype=np.float64)
+        )
 
-        bg = np.zeros(3, dtype=np.float64) if gyroscope_bias is None \
+        bg = (
+            np.zeros(3, dtype=np.float64)
+            if gyroscope_bias is None
             else np.asarray(gyroscope_bias, dtype=np.float64)
+        )
 
         if ba.shape != (3,):
             raise ValueError("accelerometer_bias must have shape (3,)")
@@ -100,15 +103,9 @@ class BiasAwareIMUPreintegrator:
                     "Common IMU timestamp grid is not strictly increasing"
                 )
 
-            accel_mid = 0.5 * (
-                accel_values[k] +
-                accel_values[k + 1]
-            )
+            accel_mid = 0.5 * (accel_values[k] + accel_values[k + 1])
 
-            gyro_mid = 0.5 * (
-                gyro_values[k] +
-                gyro_values[k + 1]
-            )
+            gyro_mid = 0.5 * (gyro_values[k] + gyro_values[k + 1])
 
             # ------------------------------------------------------------------
             # Bias correction
@@ -130,22 +127,15 @@ class BiasAwareIMUPreintegrator:
             # Acceleration expressed in initial frame
             # ------------------------------------------------------------------
 
-            accel_initial = (
-                delta_rotation @ accel_corrected
-            )
+            accel_initial = delta_rotation @ accel_corrected
 
             # ------------------------------------------------------------------
             # Position / velocity integration
             # ------------------------------------------------------------------
 
-            delta_position += (
-                delta_velocity * dt
-                + 0.5 * accel_initial * dt * dt
-            )
+            delta_position += delta_velocity * dt + 0.5 * accel_initial * dt * dt
 
-            delta_velocity += (
-                accel_initial * dt
-            )
+            delta_velocity += accel_initial * dt
 
         return IMUPreintegration(
             delta_rotation=delta_rotation,
@@ -170,9 +160,7 @@ class BiasAwareIMUPreintegrator:
             dtype=np.float64,
         )
 
-        R, _ = cv2.Rodrigues(
-            rotation_vector.reshape(3, 1)
-        )
+        R, _ = cv2.Rodrigues(rotation_vector.reshape(3, 1))
 
         return R
 
@@ -198,24 +186,16 @@ class BiasAwareIMUPreintegrator:
                 raise ValueError(f"{name} timestamps must be sorted")
 
         if self.accelerometer.timestamps.ndim != 1:
-            raise ValueError(
-                "Accelerometer timestamps must be 1D"
-            )
+            raise ValueError("Accelerometer timestamps must be 1D")
 
         if self.gyroscope.timestamps.ndim != 1:
-            raise ValueError(
-                "Gyroscope timestamps must be 1D"
-            )
+            raise ValueError("Gyroscope timestamps must be 1D")
 
         if self.accelerometer.values.shape[1] != 3:
-            raise ValueError(
-                "Accelerometer values must have shape (N, 3)"
-            )
+            raise ValueError("Accelerometer values must have shape (N, 3)")
 
         if self.gyroscope.values.shape[1] != 3:
-            raise ValueError(
-                "Gyroscope values must have shape (N, 3)"
-            )
+            raise ValueError("Gyroscope values must have shape (N, 3)")
 
     def _check_coverage(
         self,
@@ -225,21 +205,15 @@ class BiasAwareIMUPreintegrator:
 
         if (
             start_timestamp < self.accelerometer.timestamps[0]
-            or
-            end_timestamp > self.accelerometer.timestamps[-1]
+            or end_timestamp > self.accelerometer.timestamps[-1]
         ):
-            raise ValueError(
-                "Accelerometer does not cover requested interval"
-            )
+            raise ValueError("Accelerometer does not cover requested interval")
 
         if (
             start_timestamp < self.gyroscope.timestamps[0]
-            or
-            end_timestamp > self.gyroscope.timestamps[-1]
+            or end_timestamp > self.gyroscope.timestamps[-1]
         ):
-            raise ValueError(
-                "Gyroscope does not cover requested interval"
-            )
+            raise ValueError("Gyroscope does not cover requested interval")
 
     def _build_common_grid(
         self,
@@ -247,54 +221,58 @@ class BiasAwareIMUPreintegrator:
         end_timestamp: float,
     ):
 
-        accel_mask = (
-            (self.accelerometer.timestamps > start_timestamp)
-            &
-            (self.accelerometer.timestamps < end_timestamp)
+        accel_mask = (self.accelerometer.timestamps > start_timestamp) & (
+            self.accelerometer.timestamps < end_timestamp
         )
 
-        gyro_mask = (
-            (self.gyroscope.timestamps > start_timestamp)
-            &
-            (self.gyroscope.timestamps < end_timestamp)
+        gyro_mask = (self.gyroscope.timestamps > start_timestamp) & (
+            self.gyroscope.timestamps < end_timestamp
         )
 
         timestamps = np.unique(
-            np.concatenate([
-                np.array([
-                    start_timestamp,
-                    end_timestamp,
-                ]),
-                self.accelerometer.timestamps[accel_mask],
-                self.gyroscope.timestamps[gyro_mask],
-            ])
+            np.concatenate(
+                [
+                    np.array(
+                        [
+                            start_timestamp,
+                            end_timestamp,
+                        ]
+                    ),
+                    self.accelerometer.timestamps[accel_mask],
+                    self.gyroscope.timestamps[gyro_mask],
+                ]
+            )
         )
 
-        accel_values = np.column_stack([
-            np.interp(
-                timestamps,
-                self.accelerometer.timestamps,
-                self.accelerometer.values[:, axis],
-            )
-            for axis in range(3)
-        ])
+        accel_values = np.column_stack(
+            [
+                np.interp(
+                    timestamps,
+                    self.accelerometer.timestamps,
+                    self.accelerometer.values[:, axis],
+                )
+                for axis in range(3)
+            ]
+        )
 
-        gyro_values = np.column_stack([
-            np.interp(
-                timestamps,
-                self.gyroscope.timestamps,
-                self.gyroscope.values[:, axis],
-            )
-            for axis in range(3)
-        ])
+        gyro_values = np.column_stack(
+            [
+                np.interp(
+                    timestamps,
+                    self.gyroscope.timestamps,
+                    self.gyroscope.values[:, axis],
+                )
+                for axis in range(3)
+            ]
+        )
 
         return timestamps, accel_values, gyro_values
 
     @staticmethod
     def _count_samples(
-            timestamps: np.ndarray,
-            start_timestamp: float,
-            end_timestamp: float,
+        timestamps: np.ndarray,
+        start_timestamp: float,
+        end_timestamp: float,
     ) -> int:
         timestamps = np.asarray(timestamps, dtype=np.float64)
         left = int(np.searchsorted(timestamps, start_timestamp, side="left"))
