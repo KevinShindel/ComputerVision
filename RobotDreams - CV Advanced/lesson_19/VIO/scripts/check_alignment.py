@@ -1,9 +1,7 @@
-import pandas as pd
 import numpy as np
-
+import pandas as pd
 from src.dataset.loader import ZurichMAVDataset
-from src.validation import sim3_align, apply_alignment
-
+from src.validation import apply_alignment, sim3_align
 
 dataset = ZurichMAVDataset("dataset")
 camera_frames = dataset.load_camera_frames()[:350]
@@ -41,4 +39,3 @@ print("Aligned start:", aligned[0])
 print("Aligned end:", aligned[-1])
 print("Ground-truth start:", targets[0])
 print("Ground-truth end:", targets[-1])
-

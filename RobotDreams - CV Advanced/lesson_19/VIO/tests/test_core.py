@@ -1,22 +1,20 @@
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
-
-import numpy as np
-
-from src.dataset.models import CameraCalibration, IMUData
-from src.vo.odometry import MonocularVO
-from src.vo.local_tracks import LocalTrackManager
-from src.vio.preintegration import IMUPreintegrator
-from src.vio.bias_preintegration import BiasAwareIMUPreintegrator
-from src.vio.estimator import FullVIOEstimator, VIOEstimatorConfig
-from src.dataset.synchronizer import DatasetSynchronizer
-from src.visualization.trajectory_comparison import TrajectoryComparison
-from src.validation import summarize, sim3_align, apply_alignment, rotation_error_deg
-from src.dataset.loader import DatasetNotFoundError, ZurichMAVDataset
 
 import fetch_data
+import numpy as np
 from main import apply_frame_range
+from src.dataset.loader import DatasetNotFoundError, ZurichMAVDataset
+from src.dataset.models import CameraCalibration, IMUData
+from src.dataset.synchronizer import DatasetSynchronizer
+from src.validation import apply_alignment, rotation_error_deg, sim3_align, summarize
+from src.vio.bias_preintegration import BiasAwareIMUPreintegrator
+from src.vio.estimator import FullVIOEstimator, VIOEstimatorConfig
+from src.vio.preintegration import IMUPreintegrator
+from src.visualization.trajectory_comparison import TrajectoryComparison
+from src.vo.local_tracks import LocalTrackManager
+from src.vo.odometry import MonocularVO
 
 
 class DummyFrameSelector:
@@ -25,12 +23,14 @@ class DummyFrameSelector:
 
 class DecommissionedAuditTests(unittest.TestCase):
     def test_superseded_modules_are_not_in_active_pipeline(self):
-        self.assertFalse(Path('src/vo/tracks.py').exists())
-        self.assertFalse(Path('src/vo/trajectory_validation.py').exists())
-        self.assertFalse(Path('src/vio/propagation.py').exists())
-        self.assertFalse(Path('src/features').exists())
-        self.assertFalse(Path('src/mapping').exists())
-        self.assertFalse(Path('src/odometry').exists())
+        self.assertFalse(Path("src/vo/tracks.py").exists())
+        self.assertFalse(Path("src/vo/trajectory_validation.py").exists())
+        self.assertFalse(Path("src/vio/propagation.py").exists())
+        self.assertFalse(Path("src/features").exists())
+        self.assertFalse(Path("src/mapping").exists())
+        self.assertFalse(Path("src/odometry").exists())
+
+
 class DatasetModelsTests(unittest.TestCase):
     def test_camera_calibration_and_imu_shapes(self):
         calibration = CameraCalibration(
@@ -82,7 +82,9 @@ class MonocularVOTests(unittest.TestCase):
 class LocalTrackingTests(unittest.TestCase):
     def test_production_track_manager_supports_variable_start_frames(self):
         manager = LocalTrackManager()
-        manager.add_tracks(np.array([[10.0, 20.0], [30.0, 40.0]], dtype=np.float32), frame_id=5)
+        manager.add_tracks(
+            np.array([[10.0, 20.0], [30.0, 40.0]], dtype=np.float32), frame_id=5
+        )
         self.assertEqual(manager.num_tracks(), 2)
         self.assertEqual(manager.num_active_tracks(), 2)
         manager.update_tracks(
@@ -91,6 +93,8 @@ class LocalTrackingTests(unittest.TestCase):
             frame_id=6,
         )
         self.assertEqual(manager.num_active_tracks(), 1)
+
+
 class PreintegrationTests(unittest.TestCase):
     def test_zero_motion_preintegration(self):
         timestamps = np.array([0.0, 0.1, 0.2])
@@ -133,7 +137,8 @@ class VIOStepTests(unittest.TestCase):
         gyro = IMUData(timestamps, np.zeros((3, 3)))
         raw = IMUPreintegrator(accel, gyro).integrate(0.0, 0.2)
         bias_aware = BiasAwareIMUPreintegrator(accel, gyro).integrate(
-            0.0, 0.2,
+            0.0,
+            0.2,
             accelerometer_bias=np.zeros(3),
             gyroscope_bias=np.zeros(3),
         )
@@ -160,6 +165,7 @@ class VIOStepTests(unittest.TestCase):
         np.testing.assert_allclose(estimator.state.position, np.zeros(3), atol=1e-12)
         self.assertFalse(estimator.last_update_accepted)
 
+
 class ValidationMetricTests(unittest.TestCase):
     def test_summarize_and_align_identity(self):
         errors = summarize(np.array([1.0, 2.0, 3.0]), final=3.0)
@@ -174,9 +180,11 @@ class ValidationMetricTests(unittest.TestCase):
     def test_rotation_error_identity(self):
         self.assertAlmostEqual(rotation_error_deg(np.eye(3), np.eye(3)), 0.0, places=10)
 
+
 class VisualizationTests(unittest.TestCase):
     def test_headless_2d_plot_export(self):
         import tempfile
+
         records = [
             {"mode": "vo", "px": 0.0, "py": 0.0, "pz": 0.0},
             {"mode": "vo", "px": 1.0, "py": 1.0, "pz": 0.0},
@@ -190,6 +198,7 @@ class VisualizationTests(unittest.TestCase):
 
     def test_plotly_3d_html_export(self):
         import tempfile
+
         records = [
             {"mode": "vio", "frame_id": 0, "px": 0.0, "py": 0.0, "pz": 0.0},
             {"mode": "vio", "frame_id": 1, "px": 1.0, "py": 1.0, "pz": 1.0},
@@ -209,6 +218,7 @@ class VisualizationTests(unittest.TestCase):
             self.assertTrue(output.exists())
             self.assertGreater(output.stat().st_size, 1000)
 
+
 class SynchronizationTests(unittest.TestCase):
     def test_nearest_timestamp_lookup(self):
         source = np.array([0.0, 0.1, 0.2, 0.3])
@@ -227,6 +237,7 @@ class SynchronizationTests(unittest.TestCase):
         timestamps = np.array([1.0, 1.0, 2.0])
         self.assertEqual(DatasetSynchronizer.duplicate_count(timestamps), 1)
 
+
 class DatasetLoaderTests(unittest.TestCase):
     def test_missing_dataset_folder_raises_not_found(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -234,6 +245,7 @@ class DatasetLoaderTests(unittest.TestCase):
             with self.assertRaises(DatasetNotFoundError) as ctx:
                 ZurichMAVDataset(str(missing_path))
             self.assertIn("python fetch_data.py demo", str(ctx.exception).lower())
+
 
 class DatasetDownloadTests(unittest.TestCase):
     def test_unwraps_single_archive_root_folder(self):
@@ -243,7 +255,9 @@ class DatasetDownloadTests(unittest.TestCase):
             extracted = Path(tmpdir) / "dataset"
             log_files = extracted / "Log Files"
             log_files.mkdir(parents=True)
-            (log_files / "RawAccel.csv").write_text("timestamp,x,y,z\n", encoding="utf-8")
+            (log_files / "RawAccel.csv").write_text(
+                "timestamp,x,y,z\n", encoding="utf-8"
+            )
 
             fetch_data._unwrap_single_root_folder(extracted)
 

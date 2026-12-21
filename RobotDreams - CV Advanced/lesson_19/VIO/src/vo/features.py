@@ -32,9 +32,7 @@ class FeatureDetector:
         elif image.ndim == 2:
             gray = image
         else:
-            raise ValueError(
-                f"Unsupported image shape: {image.shape}"
-            )
+            raise ValueError(f"Unsupported image shape: {image.shape}")
 
         points = cv2.goodFeaturesToTrack(
             gray,

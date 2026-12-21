@@ -44,8 +44,12 @@ class DatasetSynchronizer:
         return int(np.count_nonzero(np.diff(timestamps) == 0.0))
 
     @staticmethod
-    def nearest_indices(source_timestamps: np.ndarray, target_timestamps: np.ndarray) -> np.ndarray:
-        source = DatasetSynchronizer.validate_timestamps(source_timestamps, "source timestamps")
+    def nearest_indices(
+        source_timestamps: np.ndarray, target_timestamps: np.ndarray
+    ) -> np.ndarray:
+        source = DatasetSynchronizer.validate_timestamps(
+            source_timestamps, "source timestamps"
+        )
         target = np.asarray(target_timestamps, dtype=np.float64).reshape(-1)
         if target.size == 0:
             return np.empty(0, dtype=np.int64)
@@ -65,11 +69,12 @@ class DatasetSynchronizer:
         return idxs
 
     @staticmethod
-    def nearest_interpolation_errors(source_timestamps: np.ndarray, target_timestamps: np.ndarray) -> np.ndarray:
+    def nearest_interpolation_errors(
+        source_timestamps: np.ndarray, target_timestamps: np.ndarray
+    ) -> np.ndarray:
         source = np.asarray(source_timestamps, dtype=np.float64).reshape(-1)
         target = np.asarray(target_timestamps, dtype=np.float64).reshape(-1)
         indices = DatasetSynchronizer.nearest_indices(source, target)
         if indices.size == 0:
             return np.empty(0, dtype=np.float64)
         return np.abs(source[indices] - target)
-

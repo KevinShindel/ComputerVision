@@ -68,23 +68,15 @@ class MonocularVO:
 
         self.reset()
 
-        self.current_frame_id = int(
-            frame_id
-        )
+        self.current_frame_id = int(frame_id)
 
         initial_pose = CameraPose(
             frame_id=self.current_frame_id,
-
-            rotation=
-                self.current_rotation.copy(),
-
-            translation=
-                self.current_translation.copy(),
+            rotation=self.current_rotation.copy(),
+            translation=self.current_translation.copy(),
         )
 
-        self.poses.append(
-            initial_pose
-        )
+        self.poses.append(initial_pose)
 
     # ==============================================================================================
     # INTEGRATE RELATIVE POSE
@@ -108,19 +100,11 @@ class MonocularVO:
 
         if R_ji.shape != (3, 3):
 
-            raise ValueError(
-                "relative_rotation must have "
-                "shape (3, 3)."
-            )
+            raise ValueError("relative_rotation must have " "shape (3, 3).")
 
-        if not np.all(
-            np.isfinite(R_ji)
-        ):
+        if not np.all(np.isfinite(R_ji)):
 
-            raise ValueError(
-                "relative_rotation contains "
-                "non-finite values."
-            )
+            raise ValueError("relative_rotation contains " "non-finite values.")
 
         if not np.isclose(np.linalg.det(R_ji), 1.0, atol=1e-6):
             raise ValueError("relative_rotation determinant must be 1")
@@ -128,20 +112,13 @@ class MonocularVO:
         if not np.allclose(R_ji.T @ R_ji, np.eye(3), atol=1e-6):
             raise ValueError("relative_rotation must be orthonormal")
 
-        if not np.all(
-            np.isfinite(t_ji)
-        ):
+        if not np.all(np.isfinite(t_ji)):
 
-            raise ValueError(
-                "relative_translation contains "
-                "non-finite values."
-            )
+            raise ValueError("relative_translation contains " "non-finite values.")
 
         if self.current_frame_id is None:
 
-            raise RuntimeError(
-                "VO is not initialized."
-            )
+            raise RuntimeError("VO is not initialized.")
 
         # Monocular scale handling
         t_ji_scaled = t_ji.copy()
@@ -156,36 +133,22 @@ class MonocularVO:
         R_wi = self.current_rotation
         t_wi = self.current_translation
 
-        R_wj = (
-            R_wi
-            @ R_ji.T
-        )
+        R_wj = R_wi @ R_ji.T
 
-        t_wj = (
-            t_wi
-            - R_wj @ t_ji_scaled
-        )
+        t_wj = t_wi - R_wj @ t_ji_scaled
 
         self.current_rotation = R_wj
         self.current_translation = t_wj
 
-        self.current_frame_id = int(
-            frame_id
-        )
+        self.current_frame_id = int(frame_id)
 
         pose = CameraPose(
             frame_id=self.current_frame_id,
-
-            rotation=
-                R_wj.copy(),
-
-            translation=
-                t_wj.copy(),
+            rotation=R_wj.copy(),
+            translation=t_wj.copy(),
         )
 
-        self.poses.append(
-            pose
-        )
+        self.poses.append(pose)
 
         return pose
 
@@ -199,19 +162,12 @@ class MonocularVO:
 
         if self.current_frame_id is None:
 
-            raise RuntimeError(
-                "VO is not initialized."
-            )
+            raise RuntimeError("VO is not initialized.")
 
         return CameraPose(
-            frame_id=
-                self.current_frame_id,
-
-            rotation=
-                self.current_rotation.copy(),
-
-            translation=
-                self.current_translation.copy(),
+            frame_id=self.current_frame_id,
+            rotation=self.current_rotation.copy(),
+            translation=self.current_translation.copy(),
         )
 
     # ==============================================================================================
@@ -230,10 +186,7 @@ class MonocularVO:
             )
 
         return np.asarray(
-            [
-                pose.translation
-                for pose in self.poses
-            ],
+            [pose.translation for pose in self.poses],
             dtype=np.float64,
         )
 
@@ -246,10 +199,7 @@ class MonocularVO:
     ) -> np.ndarray:
 
         return np.asarray(
-            [
-                pose.frame_id
-                for pose in self.poses
-            ],
+            [pose.frame_id for pose in self.poses],
             dtype=np.int32,
         )
 
@@ -261,9 +211,7 @@ class MonocularVO:
         self,
     ) -> int:
 
-        return len(
-            self.poses
-        )
+        return len(self.poses)
 
     # ==============================================================================================
     # STEP
@@ -299,9 +247,7 @@ class MonocularVO:
             If omitted, legacy selector behavior is preserved.
         """
 
-        frame_id = int(
-            frame_id
-        )
+        frame_id = int(frame_id)
 
         # ==========================================================================================
         # INITIALIZATION
@@ -309,9 +255,7 @@ class MonocularVO:
 
         if self.current_frame_id is None:
 
-            self.initialize(
-                frame_id
-            )
+            self.initialize(frame_id)
 
         # ==========================================================================================
         # REALTIME AVAILABILITY BOUNDARY
@@ -334,9 +278,7 @@ class MonocularVO:
 
             max_available_frame = frame_id
 
-        max_available_frame = int(
-            max_available_frame
-        )
+        max_available_frame = int(max_available_frame)
 
         if max_available_frame < frame_id:
 
@@ -349,48 +291,41 @@ class MonocularVO:
         # SELECT
         # ==========================================================================================
 
-        selection = (
-            self.frame_selector.select(
-                frame_i=
-                    self.current_frame_id,
-
-                image_shape=
-                    image_shape,
-
-                get_points=
-                    get_points,
-
-                max_available_frame=
-                    max_available_frame,
-            )
+        selection = self.frame_selector.select(
+            frame_i=self.current_frame_id,
+            image_shape=image_shape,
+            get_points=get_points,
+            max_available_frame=max_available_frame,
         )
 
         if selection is None:
             self.consecutive_failures += 1
-            self.step_history.append({
-                "frame_id": frame_id,
-                "success": False,
-                "reason": "No selection",
-                "selection": None,
-                "result": None,
-                "pose": None,
-            })
+            self.step_history.append(
+                {
+                    "frame_id": frame_id,
+                    "success": False,
+                    "reason": "No selection",
+                    "selection": None,
+                    "result": None,
+                    "pose": None,
+                }
+            )
             return None
 
-        best_candidate = selection.get(
-            "best"
-        )
+        best_candidate = selection.get("best")
 
         if best_candidate is None:
             self.consecutive_failures += 1
-            self.step_history.append({
-                "frame_id": frame_id,
-                "success": False,
-                "reason": "No best candidate",
-                "selection": selection,
-                "result": None,
-                "pose": None,
-            })
+            self.step_history.append(
+                {
+                    "frame_id": frame_id,
+                    "success": False,
+                    "reason": "No best candidate",
+                    "selection": selection,
+                    "result": None,
+                    "pose": None,
+                }
+            )
             return None
 
         # ==========================================================================================
@@ -400,14 +335,9 @@ class MonocularVO:
         # availability boundary.
         # ==========================================================================================
 
-        next_frame_id = int(
-            best_candidate.frame_j
-        )
+        next_frame_id = int(best_candidate.frame_j)
 
-        if (
-            next_frame_id
-            > max_available_frame
-        ):
+        if next_frame_id > max_available_frame:
 
             raise RuntimeError(
                 "AdaptiveFrameSelector returned "
@@ -422,43 +352,37 @@ class MonocularVO:
 
         try:
             pose = self.integrate_relative_pose(
-                frame_id=
-                    next_frame_id,
-
-                relative_rotation=
-                    result.rotation,
-
-                relative_translation=
-                    result.translation,
+                frame_id=next_frame_id,
+                relative_rotation=result.rotation,
+                relative_translation=result.translation,
             )
             self.consecutive_failures = 0
-            self.step_history.append({
-                "frame_id": frame_id,
-                "success": True,
-                "reason": None,
-                "selection": selection,
-                "result": result,
-                "pose": pose,
-            })
+            self.step_history.append(
+                {
+                    "frame_id": frame_id,
+                    "success": True,
+                    "reason": None,
+                    "selection": selection,
+                    "result": result,
+                    "pose": pose,
+                }
+            )
         except Exception as e:
             self.consecutive_failures += 1
-            self.step_history.append({
-                "frame_id": frame_id,
-                "success": False,
-                "reason": str(e),
-                "selection": selection,
-                "result": result,
-                "pose": None,
-            })
+            self.step_history.append(
+                {
+                    "frame_id": frame_id,
+                    "success": False,
+                    "reason": str(e),
+                    "selection": selection,
+                    "result": result,
+                    "pose": None,
+                }
+            )
             return None
 
         return {
-            "pose":
-                pose,
-
-            "selection":
-                selection,
-
-            "result":
-                result,
+            "pose": pose,
+            "selection": selection,
+            "result": result,
         }

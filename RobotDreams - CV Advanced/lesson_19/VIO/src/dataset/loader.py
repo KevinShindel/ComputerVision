@@ -1,8 +1,15 @@
-import pandas as pd
 from pathlib import Path
-from src.dataset.models import CameraCalibration, IMUData, PoseData, TIMESTAMP_SCALE, CameraFrame
-import numpy as np
+
 import cv2
+import numpy as np
+import pandas as pd
+from src.dataset.models import (
+    TIMESTAMP_SCALE,
+    CameraCalibration,
+    CameraFrame,
+    IMUData,
+    PoseData,
+)
 from src.dataset.synchronizer import DatasetSynchronizer, SynchronizationReport
 
 
@@ -26,9 +33,7 @@ class ZurichMAVDataset:
             )
 
         if not self.log_path.exists():
-            raise FileNotFoundError(
-                f"Log directory does not exist: {self.log_path}"
-            )
+            raise FileNotFoundError(f"Log directory does not exist: {self.log_path}")
 
         if not self.image_path.exists():
             raise FileNotFoundError(
@@ -64,14 +69,9 @@ class ZurichMAVDataset:
         df = pd.read_csv(path)
         df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
-        timestamps = (
-            df["Timpstemp"].to_numpy(dtype=np.float64)
-            * TIMESTAMP_SCALE
-        )
+        timestamps = df["Timpstemp"].to_numpy(dtype=np.float64) * TIMESTAMP_SCALE
 
-        values = df[
-            ["x", "y", "z"]
-        ].to_numpy(dtype=np.float64)
+        values = df[["x", "y", "z"]].to_numpy(dtype=np.float64)
 
         return IMUData(
             timestamps=timestamps,
@@ -88,14 +88,9 @@ class ZurichMAVDataset:
         df = pd.read_csv(path)
         df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
-        timestamps = (
-            df["Timpstemp"].to_numpy(dtype=np.float64)
-            * TIMESTAMP_SCALE
-        )
+        timestamps = df["Timpstemp"].to_numpy(dtype=np.float64) * TIMESTAMP_SCALE
 
-        values = df[
-            ["x", "y", "z"]
-        ].to_numpy(dtype=np.float64)
+        values = df[["x", "y", "z"]].to_numpy(dtype=np.float64)
 
         return IMUData(
             timestamps=timestamps,
@@ -106,9 +101,7 @@ class ZurichMAVDataset:
         gt_path = self.log_path / "GroundTruthAGL.csv"
 
         if not gt_path.exists():
-            raise FileNotFoundError(
-                f"Ground Truth file not found:\n{gt_path}"
-            )
+            raise FileNotFoundError(f"Ground Truth file not found:\n{gt_path}")
 
         gt_df = pd.read_csv(gt_path)
 
@@ -123,9 +116,7 @@ class ZurichMAVDataset:
         ]
 
         missing_columns = [
-            column
-            for column in required_columns
-            if column not in gt_df.columns
+            column for column in required_columns if column not in gt_df.columns
         ]
 
         if missing_columns:
@@ -151,10 +142,7 @@ class ZurichMAVDataset:
         df = pd.read_csv(path)
         df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
-        timestamps = (
-            df["Timpstemp"].to_numpy(dtype=np.float64)
-            * TIMESTAMP_SCALE
-        )
+        timestamps = df["Timpstemp"].to_numpy(dtype=np.float64) * TIMESTAMP_SCALE
 
         orientation = df[
             [
@@ -212,8 +200,7 @@ class ZurichMAVDataset:
 
         if index < 0 or index >= len(image_paths):
             raise IndexError(
-                f"Image index {index} out of range "
-                f"[0, {len(image_paths) - 1}]"
+                f"Image index {index} out of range " f"[0, {len(image_paths) - 1}]"
             )
 
         return self.get_image_from_path(image_paths[index])
@@ -222,7 +209,7 @@ class ZurichMAVDataset:
         image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
 
         if image is None:
-            raise IOError(f"Could not read image: {image_path}")
+            raise OSError(f"Could not read image: {image_path}")
 
         return image
 
@@ -235,9 +222,7 @@ class ZurichMAVDataset:
 
     def __repr__(self) -> str:
         return (
-            f"ZurichMAVDataset("
-            f"root='{self.root}', "
-            f"images={self.num_images()})"
+            f"ZurichMAVDataset(" f"root='{self.root}', " f"images={self.num_images()})"
         )
 
     def load_camera_frames(self, strict: bool = False) -> list[CameraFrame]:
@@ -268,7 +253,9 @@ class ZurichMAVDataset:
 
             if image_id in seen_image_ids:
                 if strict:
-                    raise ValueError(f"Duplicate camera image ID in GPS data: {image_id}")
+                    raise ValueError(
+                        f"Duplicate camera image ID in GPS data: {image_id}"
+                    )
                 continue
 
             seen_image_ids.add(image_id)
@@ -338,7 +325,9 @@ class ZurichMAVDataset:
             camera_frames = self.load_camera_frames()
 
         gt = self.load_ground_truth_by_image_id()
-        camera_ids = {int(frame.image_id): float(frame.timestamp) for frame in camera_frames}
+        camera_ids = {
+            int(frame.image_id): float(frame.timestamp) for frame in camera_frames
+        }
         matched = gt[gt["imgid"].isin(camera_ids.keys())].copy()
         matched["camera_timestamp"] = matched["imgid"].map(camera_ids)
         matched = matched.sort_values("imgid").reset_index(drop=True)
@@ -381,8 +370,12 @@ class ZurichMAVDataset:
             np.array([frame.timestamp for frame in camera_frames], dtype=np.float64),
             "camera timestamps",
         )
-        accel_timestamps = DatasetSynchronizer.validate_timestamps(accelerator.timestamps, "accelerometer timestamps")
-        gyro_timestamps = DatasetSynchronizer.validate_timestamps(gyroscope.timestamps, "gyroscope timestamps")
+        accel_timestamps = DatasetSynchronizer.validate_timestamps(
+            accelerator.timestamps, "accelerometer timestamps"
+        )
+        gyro_timestamps = DatasetSynchronizer.validate_timestamps(
+            gyroscope.timestamps, "gyroscope timestamps"
+        )
 
         if accel_timestamps.size != accelerator.values.shape[0]:
             raise ValueError("Accelerometer timestamp/value count mismatch")
@@ -396,7 +389,8 @@ class ZurichMAVDataset:
         gps = self.load_onboard_gps()
         gps_ids = set(gps["imgid"].astype(int).tolist())
         missing_camera_images = sum(
-            1 for frame_id in gps_ids
+            1
+            for frame_id in gps_ids
             if not (self.image_path / f"{frame_id:05d}.jpg").exists()
         )
 
@@ -410,12 +404,18 @@ class ZurichMAVDataset:
             gyroscope_samples=len(gyro_timestamps),
             imu_start=min(float(accel_timestamps[0]), float(gyro_timestamps[0])),
             imu_end=max(float(accel_timestamps[-1]), float(gyro_timestamps[-1])),
-            camera_imu_start_error=float(abs(camera_timestamps[0] - accel_timestamps[0])),
-            camera_imu_end_error=float(abs(camera_timestamps[-1] - accel_timestamps[-1])),
+            camera_imu_start_error=float(
+                abs(camera_timestamps[0] - accel_timestamps[0])
+            ),
+            camera_imu_end_error=float(
+                abs(camera_timestamps[-1] - accel_timestamps[-1])
+            ),
             ground_truth_positions=len(gt),
             matched_ground_truth_frames=len(matched_gt),
             missing_camera_images=missing_camera_images,
-            duplicate_camera_timestamps=DatasetSynchronizer.duplicate_count(camera_timestamps),
+            duplicate_camera_timestamps=DatasetSynchronizer.duplicate_count(
+                camera_timestamps
+            ),
         )
 
     def validate_camera_frame_coverage(
@@ -425,8 +425,12 @@ class ZurichMAVDataset:
         if camera_frames is None:
             camera_frames = self.load_camera_frames()
 
-        timestamps = np.array([frame.timestamp for frame in camera_frames], dtype=np.float64)
-        timestamps = DatasetSynchronizer.validate_timestamps(timestamps, "camera timestamps")
+        timestamps = np.array(
+            [frame.timestamp for frame in camera_frames], dtype=np.float64
+        )
+        timestamps = DatasetSynchronizer.validate_timestamps(
+            timestamps, "camera timestamps"
+        )
 
         accelerator = self.load_accelerometer()
         gyroscope = self.load_gyroscope()
